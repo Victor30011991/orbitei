@@ -1,3 +1,4 @@
+import { LOJA_ID } from './lojaAtual';
 /** Página de entrada da loja (link da bio): abertura, capítulos de tempero, como pedir, destaques e a loja. */
 import type { CapituloEntrada, ConfigEntrada, ImagemSalva, StoreInfo } from '../types';
 
@@ -130,7 +131,8 @@ export function montarEntrada(loja: Pick<StoreInfo, 'vitrine'>, imagens: ImagemS
 /** Endereço da página de entrada, ao lado do catálogo. */
 export function linkEntrada(baseDoSistema: string, origem?: string): string {
   const base = baseDoSistema.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
-  return `${base}loja/${origem ? `?o=${origem}` : ''}`;
+  const busca = [LOJA_ID && `loja=${LOJA_ID}`, origem && `o=${origem}`].filter(Boolean).join('&');
+  return `${base}loja/${busca ? `?${busca}` : ''}`;
 }
 
 /** Ids de imagens que ninguém usa mais (para apagar da nuvem). */

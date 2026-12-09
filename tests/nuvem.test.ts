@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Product, Venda } from '../src/types';
 import { defaultSettings, defaultStore } from '../src/core/defaults';
-import { aplicarOps, dividir, emLotes, igual, inicioJanela, juntar, nuvemVazia, planejarEscritas, type Estado } from '../src/nuvem/modelo';
+import { aplicarOps, definirLoja, dividir, emLotes, igual, inicioJanela, juntar, nuvemVazia, planejarEscritas, type Estado } from '../src/nuvem/modelo';
 
 const prod = (id: string, nome: string, estoque: number | null = null): Product => ({
   id, nome, categoria: 'Temperos', unidade: 'kg', custo: 2000, custosAdicionais: 0, venda: 4400,
@@ -11,6 +11,7 @@ const venda = (id: string, quando: string, total = 1000): Venda => ({
   id, quando, itens: [{ produtoId: 'a', nome: 'Açafrão', qtd: 100, unidade: 'g', total, custo: 200 }],
   desconto: 0, total, pagamento: 'pix', pagamentoLabel: 'Pix', taxa: 0, cliente: '',
 });
+definirLoja('temperei');
 const LOJA = defaultStore();
 const CONFIG = defaultSettings();
 const estado = (produtos: Product[], vendas: Venda[] = []): Estado => ({

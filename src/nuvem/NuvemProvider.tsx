@@ -7,19 +7,22 @@ import { registrosDe } from '../core/historico';
 import { criarBackup } from '../core/backup';
 import { compactar } from '../core/compactar';
 import { Button, Modal } from '../ui/ui';
-import { COLECOES, dividir, igual, inicioJanela, juntar, nuvemVazia, planejarEscritas, type Nuvem } from './modelo';
+import { defaultSettings, defaultStore } from '../core/defaults';
+import { ehOminis, linkDe, problemaNoLink, sugestoes, type Acesso } from '../core/lojas';
+import { EscolherLoja } from './EscolherLoja';
+import { COLECOES, definirLoja, dividir, igual, inicioJanela, juntar, nuvemVazia, planejarEscritas, type Nuvem } from './modelo';
 import type { Parte } from './servico';
 
 type Servico = typeof import('./servico');
 
-/** Quem pode entrar. A mesma lista está nas regras do Firestore (é lá que vale de verdade). */
-export const EQUIPE = ['j.victor.baros.live@gmail.com', 'samara778@gmail.com'];
 /** Nome curto de quem está usando, para gravar em vendas, caixa e histórico. */
 export const NOMES: Record<string, string> = { 'j.victor.baros.live@gmail.com': 'Victor', 'samara778@gmail.com': 'Samara' };
 export const nomeDe = (email: string) => NOMES[email] ?? (email ? email.split('@')[0] : '');
-const MARCA = 'temperei.nuvem';
+const MARCA = 'orbitei.nuvem';
+/** Loja cujos dados estão guardados neste aparelho. */
+const LOJA_AQUI = 'orbitei.loja';
 
-export type Fase = 'desligado' | 'carregando' | 'sincronizando' | 'escolher' | 'conectado' | 'negado' | 'erro';
+export type Fase = 'desligado' | 'carregando' | 'lojas' | 'cadastro' | 'sincronizando' | 'escolher' | 'conectado' | 'negado' | 'erro';
 
 interface NuvemCtx {
   fase: Fase;
@@ -30,6 +33,12 @@ interface NuvemCtx {
   erro: string;
   /** ligação com o Firebase (null até alguém entrar) */
   servico: Servico | null;
+  /** loja aberta (null até escolher) */
+  loja: Acesso | null;
+  /** lojas em que esta pessoa pode entrar */
+  lojas: Acesso[];
+  /** abre a lista de lojas para trocar de loja */
+  trocarLoja: () => void;
   entrar: () => void;
   sair: () => void;
   tentarDeNovo: () => void;
@@ -42,6 +51,20 @@ const lerMarca = () => {
     return localStorage.getItem(MARCA) === '1';
   } catch {
     return false;
+  }
+};
+const lerLojaAqui = () => {
+  try {
+    return localStorage.getItem(LOJA_AQUI) ?? '';
+  } catch {
+    return '';
+  }
+};
+const guardarLojaAqui = (id: string) => {
+  try {
+    localStorage.setItem(LOJA_AQUI, id);
+  } catch {
+    /* sem armazenamento: pergunta de novo da próxima vez */
   }
 };
 const marcar = (v: boolean) => {
@@ -63,6 +86,10 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   const [email, setEmail] = useState('');
   const [erro, setErro] = useState('');
   const [pendentes, setPendentes] = useState(0);
+  const [loja, setLoja] = useState<Acesso | null>(null);
+  const [lojas, setLojas] = useState<Acesso[]>([]);
+  /** a loja aberta é outra que não a guardada neste aparelho: o que está na tela não é dela */
+  const trocou = useRef(false);
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
 
   const svc = useRef<Servico | null>(null);
@@ -77,6 +104,8 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state);
   stateRef.current = state;
   const faseRef = useRef(fase);
+  const lojaRef = useRef<Acesso | null>(null);
+  lojaRef.current = loja;
   const emailRef = useRef('');
   emailRef.current = email;
 
@@ -137,7 +166,20 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
       if (faseRef.current === 'conectado') return aplicar();
       if (faseRef.current !== 'sincronizando') return;
       if (!Object.values(recebido.current).every(Boolean)) return;
-      if (base.current.raiz) {
+      if (base.current.raiz && trocou.current) {
+        // outra loja: a tela passa a mostrar só o que é dela
+        trocou.current = false;
+        ir('conectado');
+        aplicar();
+      } else if (!base.current.raiz && raizDoServidor.current && trocou.current) {
+        // loja nova: começa vazia, com o nome cadastrado
+        trocou.current = false;
+        const novo = { lista: { nome: 'Minha lista de preços', produtos: [], categorias: [] }, loja: { ...defaultStore(), nomeFantasia: lojaRef.current?.nome || defaultStore().nomeFantasia }, config: defaultSettings() };
+        stateRef.current = { ...stateRef.current, ...novo, sujo: false, intacto: false };
+        act.nuvem(novo);
+        ir('conectado');
+        enviar();
+      } else if (base.current.raiz) {
         if (stateRef.current.intacto) {
           ir('conectado');
           aplicar();
@@ -148,7 +190,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
         enviar();
       }
     },
-    [aplicar, enviar, ir],
+    [aplicar, enviar, ir, act],
   );
 
   const ouvir = useCallback(() => {
@@ -162,6 +204,37 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
     ir('sincronizando');
     pararOuvir.current = svc.current!.ouvir(inicioJanela(), receber, falhar);
   }, [falhar, ir, receber]);
+
+  /** Abre uma loja: daqui para frente tudo é lido e gravado nela. */
+  const abrir = useCallback(
+    (a: Acesso) => {
+      const aqui = lerLojaAqui();
+      // aparelho que já tinha outra loja: não mistura. Aparelho novo com lista feita antes de entrar: aproveita.
+      trocou.current = aqui ? aqui !== a.id : stateRef.current.intacto;
+      definirLoja(a.id);
+      guardarLojaAqui(a.id);
+      lojaRef.current = a;
+      setLoja(a);
+      ouvir();
+    },
+    [ouvir],
+  );
+
+  const carregarLojas = useCallback(
+    async (s: Servico, mail: string) => {
+      ir('carregando');
+      const lista = await s.minhasLojas(mail, ehOminis(mail));
+      setLojas(lista);
+      if (!lista.length) return ir('cadastro');
+      const aqui = lerLojaAqui();
+      const mesma = lista.find((l) => l.id === aqui);
+      // quem só tem uma loja (ou já usava uma neste aparelho) entra direto
+      if (mesma && !ehOminis(mail)) return abrir(mesma);
+      if (lista.length === 1 && !ehOminis(mail)) return abrir(lista[0]);
+      ir('lojas');
+    },
+    [abrir, ir],
+  );
 
   const iniciar = useCallback(async () => {
     if (pararLogin.current) return svc.current!;
@@ -180,17 +253,17 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
         return;
       }
       setEmail(u.email);
-      if (!u.verificado || !EQUIPE.includes(u.email)) {
+      if (!u.verificado) {
         ir('negado');
         marcar(false);
         void s.sair();
         return;
       }
       marcar(true);
-      ouvir();
+      carregarLojas(s, u.email).catch(falhar);
     });
     return s;
-  }, [ir, ouvir]);
+  }, [ir, carregarLojas, falhar]);
 
   // quem já entrou antes volta conectado sozinho
   useEffect(() => {
@@ -297,8 +370,35 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
       });
   }, [iniciar, ir]);
 
+  const trocarLoja = useCallback(() => {
+    enviar();
+    pararOuvir.current?.();
+    pararOuvir.current = null;
+    if (svc.current && emailRef.current) carregarLojas(svc.current, emailRef.current).catch(falhar);
+  }, [enviar, carregarLojas, falhar]);
+
+  /** Cadastra a loja e já entra nela. Devolve o motivo quando não deu. */
+  const cadastrar = useCallback(
+    async (nome: string, link: string): Promise<string> => {
+      const s = svc.current;
+      if (!s) return 'Entre de novo para cadastrar a loja.';
+      const p = problemaNoLink(link);
+      if (p) return p;
+      const ok = await s.criarLoja(link, nome, emailRef.current);
+      if (!ok) return `O link ${link} já está em uso. Tente: ${sugestoes(link, nome).join(', ')}.`;
+      const lista = await s.minhasLojas(emailRef.current, ehOminis(emailRef.current));
+      setLojas(lista);
+      const nova = lista.find((l) => l.id === link);
+      if (nova) abrir(nova);
+      return '';
+    },
+    [abrir],
+  );
+
   const sair = useCallback(() => {
     enviar();
+    setLoja(null);
+    definirLoja('');
     pararOuvir.current?.();
     pararOuvir.current = null;
     marcar(false);
@@ -307,9 +407,10 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   }, [enviar, ir]);
 
   const tentarDeNovo = useCallback(() => {
-    if (svc.current && email) ouvir();
+    if (svc.current && email && loja) ouvir();
+    else if (svc.current && email) carregarLojas(svc.current, email).catch(falhar);
     else entrar();
-  }, [email, entrar, ouvir]);
+  }, [email, entrar, ouvir, loja, carregarLojas, falhar]);
 
   const escolher = (origem: 'nuvem' | 'aparelho') => {
     ir('conectado');
@@ -318,14 +419,27 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   };
 
   const value = useMemo<NuvemCtx>(
-    () => ({ fase, email, online, enviando: pendentes > 0, erro, servico, entrar, sair, tentarDeNovo }),
-    [fase, email, online, pendentes, erro, servico, entrar, sair, tentarDeNovo],
+    () => ({ fase, email, online, enviando: pendentes > 0, erro, servico, loja, lojas, trocarLoja, entrar, sair, tentarDeNovo }),
+    [fase, email, online, pendentes, erro, servico, loja, lojas, trocarLoja, entrar, sair, tentarDeNovo],
   );
 
   const nuvemTem = base.current.produtos.size;
   return (
     <Ctx.Provider value={value}>
       {children}
+      <EscolherLoja
+        aberto={fase === 'lojas' || fase === 'cadastro'}
+        cadastro={fase === 'cadastro'}
+        lojas={lojas}
+        email={email}
+        ominis={ehOminis(email)}
+        abrir={abrir}
+        novaLoja={() => ir('cadastro')}
+        voltar={lojas.length ? () => ir('lojas') : undefined}
+        cadastrar={cadastrar}
+        sugerirLink={linkDe}
+        sair={sair}
+      />
       <Modal
         open={fase === 'escolher'}
         title="Qual lista vale?"

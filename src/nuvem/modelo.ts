@@ -2,18 +2,25 @@
  * Como o sistema fica guardado na nuvem (Firestore) e como saber o que gravar.
  * Tudo aqui é puro (sem Firebase) para poder ser testado.
  *
- *   lojas/temperei                 nome da lista, categorias, ordem dos produtos e configurações
- *   lojas/temperei/meta/loja       dados da loja (nome, logo, cores, página da loja)
- *   lojas/temperei/produtos/{id}   um documento por produto (estoque gravado por incremento)
- *   lojas/temperei/vendasDia/{dia} as vendas de um dia, num mapa por id (duas pessoas vendendo não se atrapalham)
- *   lojas/temperei/lotes/{id}      um documento por lote de compra
- *   lojas/temperei/{coleção}/{id}  orçamentos, clientes… um documento por item (veja COLECOES)
- *   publico/cardapio               o catálogo que o cliente vê (sem custos)
+ *   acessos/{loja}                 quem pode entrar na loja (dono, equipe, plano)
+ *   lojas/{loja}                   nome da lista, categorias, ordem dos produtos e configurações
+ *   lojas/{loja}/meta/loja         dados da loja (nome, logo, cores, página da loja)
+ *   lojas/{loja}/produtos/{id}     um documento por produto (estoque gravado por incremento)
+ *   lojas/{loja}/vendasDia/{dia}   as vendas de um dia, num mapa por id (duas pessoas vendendo não se atrapalham)
+ *   lojas/{loja}/lotes/{id}        um documento por lote de compra
+ *   lojas/{loja}/{coleção}/{id}    orçamentos, clientes… um documento por item (veja COLECOES)
+ *   lojas/{loja}/publico/cardapio  o catálogo que o cliente vê (sem custos); /entrada é a página da bio
+ *   lojas/{loja}/pedidos/{id}      pedidos feitos pelo catálogo
+ *
+ * {loja} é o link da loja (orbitei.com.br/{loja}). Cada loja só enxerga a sua parte.
  */
 import type { ListState, Lote, Product, Settings, StoreInfo, Venda } from '../types';
 import { diaLocal } from '../core/vendas';
 
-export const LOJA_ID = 'temperei';
+import { LOJA_ID } from '../core/lojaAtual';
+export { LOJA_ID, definirLoja } from '../core/lojaAtual';
+/** Caminho da loja aberta no banco. */
+const raiz = () => ['lojas', LOJA_ID];
 
 /** Listas do sistema que ficam um documento por item na nuvem (o nome é o mesmo campo em Settings). */
 export const COLECOES = ['lotes', 'orcamentos', 'clientes', 'caixas', 'contas', 'fontes', 'imagens'] as const;
@@ -33,7 +40,6 @@ const ORDEM: Record<Colecao, (a: any, b: any) => number> = {
   imagens: (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id),
 };
 const colecoesVazias = () => Object.fromEntries(COLECOES.map((c) => [c, new Map()])) as Record<Colecao, Map<string, ItemColecao>>;
-export const RAIZ = ['lojas', LOJA_ID];
 
 export interface Raiz {
   nome: string;
@@ -161,7 +167,7 @@ function stripConfig(c: Settings): Raiz['config'] {
   return resto as Raiz['config'];
 }
 
-const caminho = (...p: string[]) => [...RAIZ, ...p];
+const caminho = (...p: string[]) => [...raiz(), ...p];
 
 /** Diferença de um produto: só os campos que mudaram; estoque como incremento. */
 function opProduto(antes: Product | undefined, agora: Product): Op | null {
@@ -184,11 +190,11 @@ export function planejarEscritas(antes: Nuvem, agora: Nuvem): Op[] {
   const ops: Op[] = [];
 
   if (agora.raiz && !igual(antes.raiz, agora.raiz)) {
-    if (!antes.raiz) ops.push({ caminho: [...RAIZ], dados: agora.raiz as unknown as Record<string, Valor> });
+    if (!antes.raiz) ops.push({ caminho: raiz(), dados: agora.raiz as unknown as Record<string, Valor> });
     else {
       const dados: Record<string, Valor> = {};
       for (const k of ['nome', 'categorias', 'ordem', 'config'] as const) if (!igual(antes.raiz[k], agora.raiz[k])) dados[k] = agora.raiz[k];
-      ops.push({ caminho: [...RAIZ], dados, campos: Object.keys(dados).map((k) => [k]) });
+      ops.push({ caminho: raiz(), dados, campos: Object.keys(dados).map((k) => [k]) });
     }
   }
   if (agora.loja && !igual(antes.loja, agora.loja)) ops.push({ caminho: caminho('meta', 'loja'), dados: agora.loja as unknown as Record<string, Valor> });

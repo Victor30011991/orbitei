@@ -6,7 +6,9 @@
   var params = new URLSearchParams(location.search);
   var PREVIEW = params.get('preview') === '1';
   var ORIGEM = L.normalizarOrigem(params.get('o'));
-  var CARDAPIO = '../cardapio/' + (ORIGEM ? '?o=' + ORIGEM : '');
+  var LOJA = L.lojaDoLink(location.search);
+  var BUSCA = [LOJA ? 'loja=' + LOJA : '', ORIGEM ? 'o=' + ORIGEM : ''].filter(Boolean).join('&');
+  var CARDAPIO = '../cardapio/' + (BUSCA ? '?' + BUSCA : '');
   var reduzir = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
 
@@ -246,7 +248,7 @@
       cat.itens.forEach(function (it) {
         if (!it || !it.i || vistos[it.i] || cards.length >= 8) return;
         vistos[it.i] = 1;
-        cards.push({ rotulo: it.s || (cat.nome === 'Mais vendidos' ? 'Mais vendido' : cat.nome === 'Chegou agora' ? 'Chegou agora' : 'Oferta'), n: it.n, preco: L.brl(Math.round(it.pk / 10)), antes: it.pa ? L.brl(Math.round(it.pa / 10)) : '', f: imgOk(it.f), href: '../cardapio/' + (ORIGEM ? '?o=' + ORIGEM : '') + '#/p/' + encodeURIComponent('i:' + it.i) });
+        cards.push({ rotulo: it.s || (cat.nome === 'Mais vendidos' ? 'Mais vendido' : cat.nome === 'Chegou agora' ? 'Chegou agora' : 'Oferta'), n: it.n, preco: L.brl(Math.round(it.pk / 10)), antes: it.pa ? L.brl(Math.round(it.pa / 10)) : '', f: imgOk(it.f), href: CARDAPIO + '#/p/' + encodeURIComponent('i:' + it.i) });
       });
     });
     (cardapio && Array.isArray(cardapio.mixes) ? cardapio.mixes : []).slice(0, 2).forEach(function (m) { cards.push({ rotulo: 'Mix pronto', n: m.n, preco: m.d || '', f: null, href: CARDAPIO, mix: true }); });
@@ -321,10 +323,9 @@
     });
     if (window.parent !== window) window.parent.postMessage({ tipo: 'entrada-pronta' }, location.origin);
   } else {
-    var BASE = 'https://firestore.googleapis.com/v1/projects/temperei/databases/(default)/documents/publico/';
-    var CHAVE = '?key=AIzaSyBIe_OH9xytji9DKWT_5-Pd-p8PyNk0lUE';
+    var NUVEM_LOJA = L.nuvemDaLoja(window.ORBITEI, L.lojaDoLink(location.search));
     var ler = function (doc, arquivo) {
-      return fetch(BASE + doc + CHAVE, { cache: 'no-store' })
+      return (NUVEM_LOJA ? fetch(NUVEM_LOJA.doc('publico/' + doc), { cache: 'no-store' }) : Promise.reject(new Error('sem loja')))
         .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
         .then(function (d) { return JSON.parse(d.fields.json.stringValue); })
         .catch(function () { return arquivo ? fetch(arquivo + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); }) : null; })

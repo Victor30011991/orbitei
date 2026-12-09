@@ -1,40 +1,80 @@
 rules_version = '2';
-// Regras do banco da Temperei. Cole este texto em Firebase → Firestore Database → Regras → Publicar.
+// Regras do banco do Orbitei. Cole este texto em Firebase → Firestore Database → Regras → Publicar.
+// Cada loja só enxerga a sua parte; a equipe Ominis enxerga todas.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // só os dois e-mails da loja, com e-mail confirmado pelo Google
-    function equipe() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email in ['j.victor.baros.live@gmail.com', 'samara778@gmail.com'];
+    function logado() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    // equipe da Ominis (a mesma lista de src/core/lojas.ts)
+    function ominis() {
+      return logado() && email() in ['j.victor.baros.live@gmail.com'];
+    }
+    function acesso(loja) {
+      return get(/databases/$(database)/documents/acessos/$(loja)).data;
+    }
+    function existe(loja) {
+      return exists(/databases/$(database)/documents/acessos/$(loja));
+    }
+    function membro(loja) {
+      return logado() && existe(loja) && email() in acesso(loja).equipe;
+    }
+    function dono(loja) {
+      return logado() && existe(loja) && acesso(loja).dono == email();
     }
 
-    // cardápio do cliente: qualquer pessoa lê; só a equipe publica
-    match /publico/{doc} {
-      allow read: if true;
-      allow write: if equipe();
+    // quem pode entrar em cada loja. O id é o link da loja (orbitei.com.br/{loja}).
+    match /acessos/{loja} {
+      allow read: if ominis() || (logado() && email() in resource.data.equipe);
+      // cadastro: link válido, fora dos endereços do sistema, quem cadastra vira o único dono, em teste
+      allow create: if logado()
+        && loja.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$') && !loja.matches('.*--.*')
+        && !(loja in ['admin', 'api', 'app', 'assets', 'cardapio', 'catalogo', 'contato', 'entrar', 'icones', 'inicio', 'loja', 'lojas', 'ominis', 'orbitei', 'painel', 'planos', 'privacidade', 'sair', 'sistema', 'suporte', 'termos', 'www'])
+        && request.resource.data.keys().hasOnly(['nome', 'dono', 'equipe', 'papeis', 'plano', 'criado'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 60
+        && request.resource.data.dono == email()
+        && request.resource.data.equipe == [email()]
+        && request.resource.data.papeis.keys().hasOnly([email()]) && request.resource.data.papeis[email()] == 'dono'
+        && request.resource.data.plano == 'teste'
+        && request.resource.data.criado is string && request.resource.data.criado.size() <= 40;
+      // o dono cuida da equipe; dono e plano só a Ominis muda
+      allow update: if ominis() || (dono(loja)
+        && request.resource.data.dono == resource.data.dono
+        && request.resource.data.plano == resource.data.plano
+        && request.resource.data.criado == resource.data.criado
+        && email() in request.resource.data.equipe
+        && request.resource.data.equipe.size() <= 30);
+      allow delete: if ominis();
     }
 
-    // pedidos do cardápio: qualquer cliente cria (só com os campos certos e tamanhos limitados); só a equipe lê e muda
-    match /pedidos/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['criado', 'nome', 'telefone', 'endereco', 'obs', 'itens', 'total', 'origem', 'situacao'])
-        && request.resource.data.situacao == 'novo'
-        && request.resource.data.criado is string && request.resource.data.criado.size() <= 40
-        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
-        && request.resource.data.telefone is string && request.resource.data.telefone.size() <= 30
-        && request.resource.data.endereco is string && request.resource.data.endereco.size() <= 300
-        && request.resource.data.obs is string && request.resource.data.obs.size() <= 500
-        && request.resource.data.origem is string && request.resource.data.origem.size() <= 20
-        && request.resource.data.itens is list && request.resource.data.itens.size() > 0 && request.resource.data.itens.size() <= 80
-        && request.resource.data.total is int && request.resource.data.total >= 0;
-      allow read, update, delete: if equipe();
-    }
-
-    // tudo da loja (produtos, custos, vendas, lotes): só a equipe
+    // tudo da loja (produtos, custos, vendas, lotes, clientes): só a equipe dela e a Ominis
     match /lojas/{loja} {
-      allow read, write: if equipe();
+      allow read, write: if membro(loja) || ominis();
       match /{resto=**} {
-        allow read, write: if equipe();
+        allow read, write: if membro(loja) || ominis();
+      }
+
+      // catálogo e página da loja: qualquer pessoa lê (só nome, categoria, preço e foto; nunca custos)
+      match /publico/{doc} {
+        allow read: if true;
+      }
+
+      // pedidos do catálogo: qualquer cliente cria (só com os campos certos e tamanhos limitados), numa loja que existe
+      match /pedidos/{id} {
+        allow create: if existe(loja)
+          && request.resource.data.keys().hasOnly(['criado', 'nome', 'telefone', 'endereco', 'obs', 'itens', 'total', 'origem', 'situacao'])
+          && request.resource.data.situacao == 'novo'
+          && request.resource.data.criado is string && request.resource.data.criado.size() <= 40
+          && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
+          && request.resource.data.telefone is string && request.resource.data.telefone.size() <= 30
+          && request.resource.data.endereco is string && request.resource.data.endereco.size() <= 300
+          && request.resource.data.obs is string && request.resource.data.obs.size() <= 500
+          && request.resource.data.origem is string && request.resource.data.origem.size() <= 20
+          && request.resource.data.itens is list && request.resource.data.itens.size() > 0 && request.resource.data.itens.size() <= 80
+          && request.resource.data.total is int && request.resource.data.total >= 0;
       }
     }
   }

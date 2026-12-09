@@ -1263,7 +1263,8 @@
     return raiz;
   }
 
-  var NUVEM_PEDIDOS = 'https://firestore.googleapis.com/v1/projects/temperei/databases/(default)/documents/pedidos?key=AIzaSyBIe_OH9xytji9DKWT_5-Pd-p8PyNk0lUE';
+  // banco da loja que está no link (null: o pedido segue só pelo WhatsApp)
+  var NUVEM_LOJA = L.nuvemDaLoja(window.ORBITEI, L.lojaDoLink(location.search));
   function finalizar() {
     var its = itensDoPedido();
     ui.tentou = true;
@@ -1280,8 +1281,8 @@
     var base = { itens: its, nome: form.nome, telefone: form.telefone, endereco: form.endereco, obs: form.obs, origem: ORIGEM, modo: form.modo, taxa: taxa(sub0), gratis: entregaGratis(sub0), pagamento: form.pagamento, troco: form.troco, cupom: cup0 && cup0.ok ? cup0.codigo : '', desconto: cup0 && cup0.ok ? cup0.desconto : 0 };
     var texto = L.montarMensagem(Object.assign({ loja: dados.loja.nome, abertura: dados.loja.abertura, fechamento: dados.loja.fechamento }, base));
     // o pedido também cai na tela "Pedidos" da loja; não segura o WhatsApp se falhar
-    if (!PREVIEW) try {
-      fetch(NUVEM_PEDIDOS, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(L.pedidoNuvem(Object.assign({}, base, { itens: itensParaLoja(its) }))) }).catch(function () {});
+    if (!PREVIEW && NUVEM_LOJA) try {
+      fetch(NUVEM_LOJA.doc('pedidos'), { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(L.pedidoNuvem(Object.assign({}, base, { itens: itensParaLoja(its) }))) }).catch(function () {});
     } catch (e) { /* navegador antigo: segue só pelo WhatsApp */ }
     var a = h('a', { href: L.urlWhatsapp(dados.loja.whatsapp, texto), target: '_blank', rel: 'noopener noreferrer' });
     document.body.appendChild(a); a.click(); a.remove();
@@ -1508,9 +1509,8 @@
     if (window.parent !== window) window.parent.postMessage({ tipo: 'cardapio-pronto' }, location.origin);
   } else {
     // 1º: o catálogo ao vivo, publicado pelo sistema na nuvem; 2º: o arquivo cardapio.json (publicação manual)
-    var NUVEM = 'https://firestore.googleapis.com/v1/projects/temperei/databases/(default)/documents/publico/cardapio?key=AIzaSyBIe_OH9xytji9DKWT_5-Pd-p8PyNk0lUE';
     var json = function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); };
-    fetch(NUVEM, { cache: 'no-store' })
+    (NUVEM_LOJA ? fetch(NUVEM_LOJA.doc('publico/cardapio'), { cache: 'no-store' }) : Promise.reject(new Error('sem loja')))
       .then(json)
       .then(function (d) { return JSON.parse(d.fields.json.stringValue); })
       .catch(function () { return fetch('./cardapio.json?t=' + Date.now(), { cache: 'no-store' }).then(json); })

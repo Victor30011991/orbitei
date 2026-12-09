@@ -15,11 +15,14 @@ Orbitei é o sistema de lojas da **Ominis**: cardápio ou catálogo, pedido no W
 
 ## Fase 1 · Fundação (várias lojas)
 
+O que já foi feito em cada fase fica em `docs/EVOLUCAO.md`.
+
+
 1. Criar o projeto Firebase **orbitei** (console.firebase.google.com) e preencher as variáveis `VITE_FB_*` (`.env.example`) nos segredos do GitHub (Settings → Secrets → Actions) e no `deploy.yml`.
-2. Trocar `LOJA_ID` fixo por `lojas/{idDaLoja}`: cada loja com seus dados separados.
-3. Usuários por loja: dono, funcionário e caixa (hoje a lista `EQUIPE` é fixa no código).
-4. Regras do Firestore por loja (cada um vê só a sua).
-5. Cadastro: nome da loja → link automático (`orbitei.com.br/nomedaloja`, sem acento e sem espaço, com sugestão se já existir), modo (Restaurante, Loja, Empório) e logo (o sistema recorta a sobra transparente e sugere o par de cores).
+2. ✅ Trocar `LOJA_ID` fixo por `lojas/{idDaLoja}`: cada loja com seus dados separados.
+3. ✅ Acesso por loja (`acessos/{loja}`: dono, equipe, papéis, plano). Falta a tela para o dono chamar a equipe.
+4. ✅ Regras do Firestore por loja (cada um vê só a sua; a Ominis vê todas).
+5. ✅ Cadastro (parte 1: nome e link com sugestão). Falta: modo e logo. Cadastro: nome da loja → link automático (`orbitei.com.br/nomedaloja`, sem acento e sem espaço, com sugestão se já existir), modo (Restaurante, Loja, Empório) e logo (o sistema recorta a sobra transparente e sugere o par de cores).
 6. Domínio: registrar `orbitei.com.br` e apontar: raiz → página inicial; `/nomedaloja` → catálogo da loja; `/entrar` → painel.
 
 ## Fase 2 · Modo Restaurante (JottaV como piloto)

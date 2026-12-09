@@ -4,6 +4,9 @@
  */
 import type { ConfigOrcamento, HorarioDia, StoreInfo } from '../types';
 import { DIAS, linkCardapio, vitrineDe } from './vitrine';
+
+/** Junta um parâmetro ao link, com ? ou & conforme já tiver outros. */
+const comParam = (url: string, p: string) => url + (url.includes('?') ? '&' : '?') + p;
 import { contatosLoja, pixSemValor } from './orcamentos';
 import { cuponsDe, descontoCurto, livresDoLote, loteDoPanfleto, paraImprimir } from './cupons';
 
@@ -85,7 +88,7 @@ function cupomDaArte(loja: StoreInfo): { cupom: string; cupomDesconto: string } 
 /** A mesma arte com o cupom de um panfleto: o código aparece escrito e vai dentro do QR. */
 export function comCupom(d: DadosArte, codigo: string): DadosArte {
   const base = d.cartaoPanfleto.replace(/&c=[A-Z0-9]*/, '');
-  return { ...d, cupom: codigo, cartaoPanfleto: base.replace('?o=panfleto', `?o=panfleto&c=${codigo}`) };
+  return { ...d, cupom: codigo, cartaoPanfleto: base.replace('o=panfleto', `o=panfleto&c=${codigo}`) };
 }
 
 export function dadosArteLoja(loja: StoreInfo, cfg: ConfigOrcamento | null, baseSistema: string): DadosArte {
@@ -109,7 +112,7 @@ function dadosSemCupom(loja: StoreInfo, cfg: ConfigOrcamento | null, baseSistema
     catalogo,
     catalogoTexto: catalogo.replace(/^https?:\/\//, '').replace(/\/$/, ''),
     cartao,
-    cartaoPanfleto: `${linkCardapio(baseSistema)}?o=panfleto#/loja`,
+    cartaoPanfleto: comParam(linkCardapio(baseSistema), 'o=panfleto') + '#/loja',
     endereco: (loja.endereco ?? '').trim(),
     telefone: whats || (loja.telefone ?? '').trim(),
     ...cupomDaArte(loja),

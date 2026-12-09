@@ -5,7 +5,8 @@
  */
 import type { Pedido, Product, Registro, StoreInfo, Venda } from '../types';
 import { pedidoDe } from '../core/clientes';
-import { COLECOES, DEL, INC, type ItemColecao, type Op, type Raiz } from './modelo';
+import { novoAcesso, type Acesso } from '../core/lojas';
+import { LOJA_ID, COLECOES, DEL, INC, type ItemColecao, type Op, type Raiz } from './modelo';
 import type { Parte } from './servico';
 
 const DB = 'falso.db';
@@ -42,9 +43,9 @@ export async function sair() {
 export function ouvir(inicio: string, cb: (p: Parte, servidor: boolean) => void) {
   const emitir = () => {
     const d = ler();
-    const col = (c: string) => Object.entries(d).filter(([k]) => k.startsWith(`lojas/temperei/${c}/`)).map(([k, v]) => [k.split('/').at(-1)!, v] as const);
-    cb({ parte: 'raiz', valor: (d['lojas/temperei'] as unknown as Raiz) ?? null }, true);
-    cb({ parte: 'loja', valor: (d['lojas/temperei/meta/loja'] as unknown as StoreInfo) ?? null }, true);
+    const col = (c: string) => Object.entries(d).filter(([k]) => k.startsWith(`lojas/${LOJA_ID}/${c}/`)).map(([k, v]) => [k.split('/').at(-1)!, v] as const);
+    cb({ parte: 'raiz', valor: (d[`lojas/${LOJA_ID}`] as unknown as Raiz) ?? null }, true);
+    cb({ parte: 'loja', valor: (d[`lojas/${LOJA_ID}/meta/loja`] as unknown as StoreInfo) ?? null }, true);
     cb({ parte: 'produtos', valor: new Map(col('produtos').map(([id, v]) => [id, { ...(v as unknown as Product), id }])) }, true);
     cb({ parte: 'dias', valor: new Map(col('vendasDia').filter(([id, v]) => id >= inicio && v.v && Object.keys(v.v).length).map(([id, v]) => [id, v.v as Record<string, Venda>])) }, true);
     for (const c of COLECOES) cb({ parte: c, valor: new Map(col(c).map(([id, v]) => [id, { ...v, id } as ItemColecao])) }, true);
@@ -143,4 +144,18 @@ export async function lerCopia(id: string) {
 }
 export async function apagarCopia(id: string) {
   localStorage.setItem('falso.copias', JSON.stringify(lerCopias().filter((c) => c.id !== id)));
+}
+
+export async function minhasLojas(email: string, ominis: boolean): Promise<Acesso[]> {
+  const d = ler();
+  return Object.entries(d)
+    .filter(([k, v]) => k.startsWith('acessos/') && (ominis || ((v.equipe as string[]) ?? []).includes(email)))
+    .map(([k, v]) => ({ ...(v as unknown as Omit<Acesso, 'id'>), id: k.slice(8) }));
+}
+export async function criarLoja(link: string, nome: string, email: string): Promise<boolean> {
+  const d = ler();
+  if (d[`acessos/${link}`]) return false;
+  d[`acessos/${link}`] = novoAcesso(link, nome, email) as unknown as Record<string, unknown>;
+  localStorage.setItem(DB, JSON.stringify(d));
+  return true;
 }

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -19,11 +20,23 @@ function versaoNoCardapio() {
   };
 }
 
+/** Páginas públicas: grava em dist/nuvem.js qual projeto Firebase ler (o mesmo do sistema). */
+function nuvemPublica(env: Record<string, string>) {
+  return {
+    name: 'nuvem-publica',
+    apply: 'build' as const,
+    closeBundle() {
+      const cfg = { projeto: env.VITE_FB_PROJECT_ID ?? '', chave: env.VITE_FB_API_KEY ?? '' };
+      writeFileSync(resolve(__dirname, 'dist/nuvem.js'), `window.ORBITEI = ${JSON.stringify(cfg)};\n`);
+    },
+  };
+}
+
 // base './' faz o site funcionar em qualquer endereço do GitHub Pages
 // (usuario.github.io/repositorio/) sem precisar configurar o nome do repositório.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react(), versaoNoCardapio()],
+  plugins: [react(), versaoNoCardapio(), nuvemPublica({ ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env } as Record<string, string>)],
   build: { chunkSizeWarningLimit: 2000 },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
-});
+}));

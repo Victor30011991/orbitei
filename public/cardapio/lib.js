@@ -205,6 +205,20 @@
     return { fields: campoFs(dados).mapValue.fields };
   }
 
+  // ---------- Orbitei: qual loja abrir e onde ler ----------
+  /** A loja vem do link (?loja=jottav; o 404.html transforma orbitei.com.br/jottav nisso). */
+  function lojaDoLink(busca) {
+    var m = /[?&]loja=([a-z0-9-]{3,30})(?:&|$)/.exec(busca || '');
+    return m ? m[1] : '';
+  }
+  /** Endereço do banco para a loja (vazio se o site ainda não tiver projeto ou a loja não vier no link). */
+  function nuvemDaLoja(cfg, loja) {
+    if (!cfg || !cfg.projeto || !cfg.chave || !loja) return null;
+    var base = 'https://firestore.googleapis.com/v1/projects/' + cfg.projeto + '/databases/(default)/documents/lojas/' + loja + '/';
+    var chave = '?key=' + cfg.chave;
+    return { doc: function (caminho) { return base + caminho + chave; } };
+  }
+
   // ---------- Pix copia e cola (mesmo cálculo do sistema) ----------
   function crc16(t) {
     var crc = 0xffff;
@@ -260,6 +274,8 @@
     montarMensagem: montarMensagem,
     urlWhatsapp: urlWhatsapp,
     pedidoNuvem: pedidoNuvem,
+    lojaDoLink: lojaDoLink,
+    nuvemDaLoja: nuvemDaLoja,
     resumoEntrega: resumoEntrega,
     avaliarCupom: avaliarCupom,
     limparCodigo: limparCodigo,

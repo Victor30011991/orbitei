@@ -17,15 +17,26 @@ export function NuvemBox() {
   } else if (n.fase === 'sincronizando' || n.fase === 'carregando') [tom, texto] = ['dirty', 'Conectando à nuvem…'];
   else if (n.fase === 'escolher') [tom, texto] = ['dirty', 'Escolha qual lista vale'];
   else if (n.fase === 'erro') [tom, texto] = ['bad', n.erro];
-  else if (n.fase === 'negado') [tom, texto] = ['bad', `${n.email} não tem acesso. Entre com o e-mail da loja.`];
+  else if (n.fase === 'negado') [tom, texto] = ['bad', `Confirme o e-mail ${n.email} no Google e entre de novo.`];
+  else if (n.fase === 'lojas' || n.fase === 'cadastro') [tom, texto] = ['dirty', 'Escolha a loja'];
 
-  const ligado = n.fase === 'conectado' || n.fase === 'sincronizando' || n.fase === 'escolher' || n.fase === 'erro';
+  const ligado = n.fase === 'conectado' || n.fase === 'sincronizando' || n.fase === 'escolher' || n.fase === 'erro' || n.fase === 'lojas' || n.fase === 'cadastro';
   return (
     <>
       <span className={`savebox-status ${tom}`} role="status">
         <i aria-hidden="true" />
         <span>{texto}</span>
       </span>
+      {n.loja && (n.fase === 'conectado' || n.fase === 'sincronizando') && (
+        <span className="savebox-loja">
+          <Icon name="store" size={15} /> <strong>{n.loja.nome}</strong>
+          {(n.lojas.length > 1 || n.lojas.some((l) => l.id !== n.loja?.id)) && (
+            <button type="button" className="savebox-sair" onClick={n.trocarLoja}>
+              Trocar
+            </button>
+          )}
+        </span>
+      )}
       {n.erro && n.fase === 'desligado' && <span className="savebox-msg">{n.erro}</span>}
       {n.fase === 'erro' && (
         <button type="button" className="btn btn-light" onClick={n.tentarDeNovo}>

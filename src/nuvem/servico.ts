@@ -29,6 +29,7 @@ import {
 } from 'firebase/firestore';
 import type { Pedido, Product, Registro, StoreInfo, Venda } from '../types';
 import { pedidoDe } from '../core/clientes';
+import { novoAcesso, type Acesso } from '../core/lojas';
 import { COLECOES, DEL, INC, LOJA_ID, emLotes, type Colecao, type ItemColecao, type Op, type Raiz } from './modelo';
 
 // Projeto Firebase do Orbitei: vem das variáveis VITE_FB_* (arquivo .env ou segredos do GitHub).
@@ -128,7 +129,7 @@ export async function gravar(ops: Op[]): Promise<void> {
 /** Pedidos feitos no catálogo desde a data (ISO), ao vivo. */
 export function ouvirPedidos(desde: string, cb: (lista: Pedido[]) => void, erro: (e: Error) => void): () => void {
   return onSnapshot(
-    query(collection(db, 'pedidos'), where('criado', '>=', desde)),
+    query(collection(db, 'lojas', LOJA_ID, 'pedidos'), where('criado', '>=', desde)),
     (s) => cb(s.docs.flatMap((d) => {
       const p = pedidoDe(d.id, d.data());
       return p ? [p] : [];
@@ -137,7 +138,7 @@ export function ouvirPedidos(desde: string, cb: (lista: Pedido[]) => void, erro:
   );
 }
 
-export const mudarPedido = (id: string, patch: Partial<Pick<Pedido, 'situacao' | 'vendaPausada'>>) => updateDoc(doc(db, 'pedidos', id), patch);
+export const mudarPedido = (id: string, patch: Partial<Pick<Pedido, 'situacao' | 'vendaPausada'>>) => updateDoc(doc(db, 'lojas', LOJA_ID, 'pedidos', id), patch);
 
 /** Grava o histórico de alterações (quem mudou o quê). */
 export async function registrar(regs: Registro[]): Promise<void> {
@@ -178,10 +179,31 @@ export const apagarCopia = (id: string) => deleteDoc(doc(db, 'lojas', LOJA_ID, '
 
 /** Publica o catálogo que o cliente vê (só nome, categoria e preço; nunca custos). */
 export function publicarCardapio(json: string): Promise<void> {
-  return setDoc(doc(db, 'publico', 'cardapio'), { json, atualizado: new Date().toISOString() });
+  return setDoc(doc(db, 'lojas', LOJA_ID, 'publico', 'cardapio'), { json, atualizado: new Date().toISOString() });
 }
 
 /** Publica a página de entrada da loja (textos, cores e fotos escolhidas para o público). */
 export function publicarEntrada(json: string): Promise<void> {
-  return setDoc(doc(db, 'publico', 'entrada'), { json, atualizado: new Date().toISOString() });
+  return setDoc(doc(db, 'lojas', LOJA_ID, 'publico', 'entrada'), { json, atualizado: new Date().toISOString() });
+}
+
+/** Lojas em que a pessoa pode entrar. A Ominis vê todas. */
+export async function minhasLojas(email: string, ominis: boolean): Promise<Acesso[]> {
+  const col = collection(db, 'acessos');
+  const s = await getDocs(ominis ? col : query(col, where('equipe', 'array-contains', email)));
+  return s.docs.map((d) => ({ ...(d.data() as Omit<Acesso, 'id'>), id: d.id })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/**
+ * Cadastra uma loja nova com quem está entrando como dono.
+ * Se o link já existir, as regras do banco recusam (não dá para pegar a loja de outra pessoa): devolve false.
+ */
+export async function criarLoja(link: string, nome: string, email: string): Promise<boolean> {
+  try {
+    await setDoc(doc(db, 'acessos', link), novoAcesso(link, nome, email));
+    return true;
+  } catch (e) {
+    if ((e as { code?: string }).code === 'permission-denied') return false;
+    throw e;
+  }
 }

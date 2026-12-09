@@ -28,6 +28,14 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+        env:
+          # projeto Firebase do Orbitei (Settings → Secrets and variables → Actions)
+          VITE_FB_API_KEY: ${{ secrets.VITE_FB_API_KEY }}
+          VITE_FB_AUTH_DOMAIN: ${{ secrets.VITE_FB_AUTH_DOMAIN }}
+          VITE_FB_PROJECT_ID: ${{ secrets.VITE_FB_PROJECT_ID }}
+          VITE_FB_STORAGE_BUCKET: ${{ secrets.VITE_FB_STORAGE_BUCKET }}
+          VITE_FB_SENDER_ID: ${{ secrets.VITE_FB_SENDER_ID }}
+          VITE_FB_APP_ID: ${{ secrets.VITE_FB_APP_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

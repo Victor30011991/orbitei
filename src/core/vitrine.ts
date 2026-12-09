@@ -1,3 +1,4 @@
+import { LOJA_ID } from './lojaAtual';
 import type { AjusteMix, BotaoCartao, ConfigFidelidade, VisualCardapio, EntregaCardapio, HorarioDia, ListState, Product, StoreInfo, TipoBotao, Vitrine, Venda, Lote } from '../types';
 import { norm } from './normalize';
 import { MODELOS_IDEIA } from './postaai';
@@ -155,7 +156,8 @@ export const ORIGENS: { id: Origem; label: string }[] = [
 /** Endereço do catálogo publicado, a partir do endereço do sistema. ex.: .../temperei_sistem/ -> .../temperei_sistem/cardapio/ */
 export function linkCardapio(baseDoSistema: string, origem?: Origem): string {
   const base = baseDoSistema.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
-  return `${base}cardapio/${origem ? `?o=${origem}` : ''}`;
+  const busca = [LOJA_ID && `loja=${LOJA_ID}`, origem && `o=${origem}`].filter(Boolean).join('&');
+  return `${base}cardapio/${busca ? `?${busca}` : ''}`;
 }
 
 export interface ItemCardapio {

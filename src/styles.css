@@ -1215,3 +1215,9 @@ input[type='color'] { width: 44px; min-width: 44px; height: 40px; padding: 2px; 
 .pix-banco-linha { flex-wrap: wrap; }
 .pix-banco-linha input { flex: 1 1 220px; min-width: 0; }
 .pix-banco-foto { cursor: pointer; }
+
+/* escolher a loja (depois de entrar) */
+.lista-lojas { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.lista-lojas-item { width: 100%; display: grid; justify-items: start; gap: 2px; text-align: left; padding: 12px 14px; min-height: 44px; }
+.savebox-loja { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.savebox-loja strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
