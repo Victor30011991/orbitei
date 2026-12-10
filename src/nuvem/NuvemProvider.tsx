@@ -8,7 +8,8 @@ import { criarBackup } from '../core/backup';
 import { compactar } from '../core/compactar';
 import { Button, Modal } from '../ui/ui';
 import { defaultSettings, defaultStore } from '../core/defaults';
-import { ehOminis, linkDe, problemaNoLink, sugestoes, type Acesso } from '../core/lojas';
+import { ehOminis, linkDe, papelDe, problemaNoLink, sugestoes, type Acesso } from '../core/lojas';
+import { pode } from '../core/permissoes';
 import { EscolherLoja } from './EscolherLoja';
 import { COLECOES, definirLoja, dividir, igual, inicioJanela, juntar, nuvemVazia, planejarEscritas, type Nuvem } from './modelo';
 import type { Parte } from './servico';
@@ -331,7 +332,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
 
   // o catálogo do cliente se atualiza sozinho (só nome, categoria e preço)
   useEffect(() => {
-    if (fase !== 'conectado') return;
+    if (fase !== 'conectado' || !podePublicar(lojaRef.current, emailRef.current)) return;
     const t = setTimeout(() => {
       const { arquivo } = montarCardapio(state.lista, state.loja, state.loja.logo, new Date(), { vendas: state.config.vendas, lotes: state.config.lotes, pix: dadosPix(cfgOrcamento(state.config.orcamentoCfg)), fidelidade: state.config.fidelidade });
       const chave = JSON.stringify({ ...arquivo, gerado: '' });
@@ -347,7 +348,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
 
   // a página de entrada (link da bio) também se atualiza sozinha
   useEffect(() => {
-    if (fase !== 'conectado') return;
+    if (fase !== 'conectado' || !podePublicar(lojaRef.current, emailRef.current)) return;
     const t = setTimeout(() => {
       const json = JSON.stringify(montarEntrada(state.loja, state.config.imagens).arquivo);
       if (json === ultimaEntrada.current) return;
@@ -502,4 +503,9 @@ export function useNuvem() {
   const c = useContext(Ctx);
   if (!c) throw new Error('useNuvem fora do NuvemProvider');
   return c;
+}
+
+/** Caixa não publica catálogo nem página (as regras recusam): quem publica é o dono ou o gerente. */
+function podePublicar(loja: Acesso | null, email: string): boolean {
+  return !loja || pode(papelDe(loja, email), 'publicar');
 }

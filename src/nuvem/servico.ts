@@ -223,3 +223,8 @@ export async function salvarEquipe(loja: string, equipe: string[], papeis: Acess
 export async function mudarPlano(loja: string, plano: Acesso['plano']): Promise<void> {
   await updateDoc(doc(db, 'acessos', loja), { plano });
 }
+
+/** Muda o nome da loja em acessos (as regras só deixam o dono e a Ominis; até 60 letras). */
+export async function renomearLoja(loja: string, nome: string): Promise<void> {
+  await updateDoc(doc(db, 'acessos', loja), { nome: nome.trim().slice(0, 60) });
+}

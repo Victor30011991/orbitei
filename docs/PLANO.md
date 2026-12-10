@@ -71,3 +71,16 @@ Pedido do Victor: um painel para **organizar as redes sociais dos clientes**, no
 - Nunca colocar senha, chave de API ou dados de clientes no código (o repositório é público).
 - O que é público no catálogo: nome, categoria, preço e foto. Nunca custo nem lucro.
 - Senha sempre conferida no servidor, nunca só no navegador.
+
+## Segurança: o que as regras do Firestore não resolvem sozinhas
+
+As regras (firestore.rules) já valem para papéis, pedidos e cadastro de loja. O resto precisa de servidor (Cloud Function) ou de App Check:
+
+- **Limite de envios de pedidos (F9).** Regras não contam quantos pedidos um aparelho mandou. Ligar o **App Check** (reCAPTCHA Enterprise) no Firestore para só o site do Orbitei gravar e, se precisar, passar o pedido por uma **Cloud Function** com limite por IP/telefone (ex.: 5 por 10 min). O total do pedido não é conferido nas regras (não há laço); o sistema recalcula pelos itens ao ler (`pedidoDe`). Pedidos com mais de 40 itens diferentes são recusados pelas regras (o catálogo corta em 80: baixar para 40 em `pedidoNuvem`).
+- **Limite de lojas por conta (F11).** Regras não contam documentos. Fazer o cadastro por **Cloud Function** (conta as lojas do e-mail) ou a Ominis aprovar lojas novas.
+- **Passar a loja para outra pessoa (F11).** Só a Ominis troca `dono` em `acessos` (as regras já deixam só ela), a pedido do dono atual e com confirmação por escrito.
+- **Nome da loja (F11).** O dono pode mudar `nome` em `acessos` (até 60 letras): `renomearLoja`. Falta a tela "Minha loja" chamar ao salvar o nome.
+- **Apagar loja (F10).** Antes de apagar `acessos/{loja}`, a Ominis apaga `lojas/{loja}` inteira (com subcoleções). As regras recusam cadastrar um link que ainda tenha `lojas/{loja}`, `meta/loja` ou `publico/cardapio`.
+- **Loja pausada (F12).** As regras já recusam pedidos novos do catálogo. Ainda falta: o catálogo mostrar "Loja pausada", o sistema avisar o dono e bloquear a edição (ou só leitura) e a troca de plano pedir confirmação. Bloquear gravações da equipe por plano nas regras fica para a Fase 6 (assinatura), para não travar quem só atrasou.
+- **Caixa vê custos.** O Firestore entrega o documento inteiro: o caixa lê `produtos` e `lotes` com custo, porque o sistema escuta essas coleções. Para esconder, mover custo para `lojas/{loja}/custos/{id}` (só dono e gerente leem). A interface usa `pode(papel, 'custos')` para não mostrar.
+- **Caixa não publica.** O catálogo e a página só se atualizam quando o dono ou o gerente abre o sistema (as regras recusam o caixa em `publico/*`).

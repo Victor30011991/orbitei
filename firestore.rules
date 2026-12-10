@@ -25,6 +25,74 @@ service cloud.firestore {
     function dono(loja) {
       return logado() && existe(loja) && acesso(loja).dono == email();
     }
+    // dono e gerente (e a Ominis) gravam tudo da loja; quem não tem papel gravado é caixa
+    function gestor(loja) {
+      return ominis() || (membro(loja) && acesso(loja).papeis.get(email(), 'caixa') in ['dono', 'gerente']);
+    }
+
+    // ---------- o que o caixa pode gravar (o resto é só de dono e gerente) ----------
+    // raiz da loja: só vendas pausadas e lista de compras, dentro de config
+    function raizDoCaixa() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['config'])
+        && request.resource.data.config.diff(resource.data.config).affectedKeys().hasOnly(['vendasPausadas', 'compras']);
+    }
+    // produto: só o estoque (a venda grava por incremento)
+    function soEstoque() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estoque'])
+        && request.resource.data.estoque is number;
+    }
+    // vendas de um dia: {dia, v: {id: venda}}
+    function diaDeVendas(dia) {
+      return dia.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['dia', 'v'])
+        && request.resource.data.dia == dia
+        && request.resource.data.v is map;
+    }
+    // pedido: só a situação e a venda pausada ligada a ele
+    function situacaoDoPedido() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['situacao', 'vendaPausada'])
+        && request.resource.data.situacao in ['novo', 'separando', 'pronto', 'entregue', 'cancelado']
+        && request.resource.data.get('vendaPausada', '') is string
+        && request.resource.data.get('vendaPausada', '').size() <= 64;
+    }
+
+    // ---------- pedidos do catálogo (formato de pedidoNuvem em public/cardapio/lib.js) ----------
+    // item: {n: nome, g: gramas ou quantidade, t: centavos, i?: id do produto, u?: unidade}
+    function itemOk(x) {
+      return x.keys().hasOnly(['i', 'n', 'g', 't', 'u'])
+        && x.n is string && x.n.size() <= 120
+        && x.g is int && x.g > 0
+        && x.t is int && x.t >= 0
+        && x.get('i', '') is string && x.get('i', '').size() <= 64
+        && x.get('u', '') is string && x.get('u', '').size() <= 40;
+    }
+    // as regras não têm laço: confere item por item, até 40
+    function itensOk(l) {
+      return l is list && l.size() > 0 && l.size() <= 40
+        && (l.size() <= 0 || itemOk(l[0])) && (l.size() <= 1 || itemOk(l[1])) && (l.size() <= 2 || itemOk(l[2])) && (l.size() <= 3 || itemOk(l[3]))
+        && (l.size() <= 4 || itemOk(l[4])) && (l.size() <= 5 || itemOk(l[5])) && (l.size() <= 6 || itemOk(l[6])) && (l.size() <= 7 || itemOk(l[7]))
+        && (l.size() <= 8 || itemOk(l[8])) && (l.size() <= 9 || itemOk(l[9])) && (l.size() <= 10 || itemOk(l[10])) && (l.size() <= 11 || itemOk(l[11]))
+        && (l.size() <= 12 || itemOk(l[12])) && (l.size() <= 13 || itemOk(l[13])) && (l.size() <= 14 || itemOk(l[14])) && (l.size() <= 15 || itemOk(l[15]))
+        && (l.size() <= 16 || itemOk(l[16])) && (l.size() <= 17 || itemOk(l[17])) && (l.size() <= 18 || itemOk(l[18])) && (l.size() <= 19 || itemOk(l[19]))
+        && (l.size() <= 20 || itemOk(l[20])) && (l.size() <= 21 || itemOk(l[21])) && (l.size() <= 22 || itemOk(l[22])) && (l.size() <= 23 || itemOk(l[23]))
+        && (l.size() <= 24 || itemOk(l[24])) && (l.size() <= 25 || itemOk(l[25])) && (l.size() <= 26 || itemOk(l[26])) && (l.size() <= 27 || itemOk(l[27]))
+        && (l.size() <= 28 || itemOk(l[28])) && (l.size() <= 29 || itemOk(l[29])) && (l.size() <= 30 || itemOk(l[30])) && (l.size() <= 31 || itemOk(l[31]))
+        && (l.size() <= 32 || itemOk(l[32])) && (l.size() <= 33 || itemOk(l[33])) && (l.size() <= 34 || itemOk(l[34])) && (l.size() <= 35 || itemOk(l[35]))
+        && (l.size() <= 36 || itemOk(l[36])) && (l.size() <= 37 || itemOk(l[37])) && (l.size() <= 38 || itemOk(l[38])) && (l.size() <= 39 || itemOk(l[39]));
+    }
+    // "2026-12-09T13:45:10.123Z" → milissegundos (até o minuto)
+    function criadoMs(c) {
+      let d = c.split('T')[0].split('-');
+      let h = c.split('T')[1].split(':');
+      return timestamp.date(int(d[0]), int(d[1]), int(d[2])).toMillis() + int(h[0]) * 3600000 + int(h[1]) * 60000;
+    }
+    // criado no formato ISO (UTC) e a até 2 horas da hora do servidor (relógio do celular pode estar um pouco errado)
+    function criadoAgora(c) {
+      return c is string && c.size() <= 40
+        && c.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,9})?Z$')
+        && criadoMs(c) > request.time.toMillis() - 7200000
+        && criadoMs(c) < request.time.toMillis() + 7200000;
+    }
 
     // quem pode entrar em cada loja. O id é o link da loja (orbitei.com.br/{loja}).
     match /acessos/{loja} {
@@ -33,6 +101,10 @@ service cloud.firestore {
       allow create: if logado()
         && loja.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$') && !loja.matches('.*--.*')
         && !(loja in ['admin', 'api', 'app', 'assets', 'cardapio', 'catalogo', 'contato', 'entrar', 'icones', 'inicio', 'loja', 'lojas', 'ominis', 'orbitei', 'painel', 'planos', 'privacidade', 'sair', 'sistema', 'suporte', 'termos', 'www'])
+        // F10: o link não pode ter dados de uma loja que já existiu (a Ominis apaga lojas/{loja} inteira antes de liberar o link)
+        && !exists(/databases/$(database)/documents/lojas/$(loja))
+        && !exists(/databases/$(database)/documents/lojas/$(loja)/meta/loja)
+        && !exists(/databases/$(database)/documents/lojas/$(loja)/publico/cardapio)
         && request.resource.data.keys().hasOnly(['nome', 'dono', 'equipe', 'papeis', 'plano', 'criado'])
         && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 60
         && request.resource.data.dono == email()
@@ -40,10 +112,12 @@ service cloud.firestore {
         && request.resource.data.papeis.keys().hasOnly([email()]) && request.resource.data.papeis[email()] == 'dono'
         && request.resource.data.plano == 'teste'
         && request.resource.data.criado is string && request.resource.data.criado.size() <= 40;
-      // o dono cuida da equipe (só equipe e papéis mudam); nome, dono, plano e criado só a Ominis muda.
+      // o dono cuida da equipe e do nome da loja (até 60 letras); dono, plano e criado só a Ominis muda
+      // (passar a loja para outra pessoa: só a Ominis, a pedido do dono).
       // O dono continua na equipe e é o único "dono"; cada pessoa tem um papel; até 30 pessoas, sem repetir.
       allow update: if ominis() || (logado() && resource.data.dono == email()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['equipe', 'papeis'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['equipe', 'papeis', 'nome'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 60
         && request.resource.data.equipe is list
         && request.resource.data.equipe.size() <= 30
         && request.resource.data.equipe.toSet().size() == request.resource.data.equipe.size()
@@ -57,31 +131,60 @@ service cloud.firestore {
       allow delete: if ominis();
     }
 
-    // tudo da loja (produtos, custos, vendas, lotes, clientes): só a equipe dela e a Ominis
+    // tudo da loja (produtos, custos, vendas, lotes, clientes): a equipe lê; dono, gerente e a Ominis gravam.
+    // O caixa grava só o que o PDV precisa (veja as funções acima e src/core/permissoes.ts).
     match /lojas/{loja} {
-      allow read, write: if membro(loja) || ominis();
-      match /{resto=**} {
-        allow read, write: if membro(loja) || ominis();
+      allow read: if membro(loja) || ominis();
+      allow create, delete: if gestor(loja);
+      allow update: if gestor(loja) || (membro(loja) && raizDoCaixa());
+
+      // cópias (backup completo) só dono, gerente e a Ominis leem
+      match /{col}/{resto=**} {
+        allow read: if ominis() || (membro(loja) && (col != 'copias' || gestor(loja)));
+        allow write: if gestor(loja);
       }
 
-      // catálogo e página da loja: qualquer pessoa lê (só nome, categoria, preço e foto; nunca custos)
+      // caixa: estoque pela venda
+      match /produtos/{id} {
+        allow update: if membro(loja) && soEstoque();
+      }
+      // caixa: registra, pausa e cancela vendas (cancelar marca `cancelada`; o caixa não some com vendas)
+      match /vendasDia/{dia} {
+        allow create: if membro(loja) && diaDeVendas(dia);
+        allow update: if membro(loja) && diaDeVendas(dia)
+          && request.resource.data.v.diff(resource.data.v).removedKeys().size() == 0;
+      }
+      // caixa: clientes, contas a receber e caixa do dia (cria e altera; apagar é de dono e gerente)
+      match /{col}/{id} {
+        allow create, update: if membro(loja) && col in ['clientes', 'contas', 'caixas'];
+      }
+      // histórico de alterações: toda a equipe acrescenta; ninguém da equipe muda o que já foi escrito
+      match /historico/{id} {
+        allow create: if membro(loja);
+      }
+
+      // catálogo e página da loja: qualquer pessoa lê (só nome, categoria, preço e foto; nunca custos); só dono e gerente publicam
       match /publico/{doc} {
         allow read: if true;
       }
 
-      // pedidos do catálogo: qualquer cliente cria (só com os campos certos e tamanhos limitados), numa loja que existe
+      // pedidos do catálogo: qualquer cliente cria (campos certos, tamanhos limitados, hora certa) numa loja que existe e não está pausada.
+      // Limite de envios por pessoa não dá só com regras: veja docs/PLANO.md (App Check / Cloud Function).
       match /pedidos/{id} {
         allow create: if existe(loja)
+          && acesso(loja).plano != 'pausado'
           && request.resource.data.keys().hasOnly(['criado', 'nome', 'telefone', 'endereco', 'obs', 'itens', 'total', 'origem', 'situacao'])
           && request.resource.data.situacao == 'novo'
-          && request.resource.data.criado is string && request.resource.data.criado.size() <= 40
+          && criadoAgora(request.resource.data.criado)
           && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
           && request.resource.data.telefone is string && request.resource.data.telefone.size() <= 30
           && request.resource.data.endereco is string && request.resource.data.endereco.size() <= 300
           && request.resource.data.obs is string && request.resource.data.obs.size() <= 500
           && request.resource.data.origem is string && request.resource.data.origem.size() <= 20
-          && request.resource.data.itens is list && request.resource.data.itens.size() > 0 && request.resource.data.itens.size() <= 80
-          && request.resource.data.total is int && request.resource.data.total >= 0;
+          && itensOk(request.resource.data.itens)
+          && request.resource.data.total is number && request.resource.data.total >= 0 && request.resource.data.total <= 100000000;
+        // caixa: muda a situação (dono e gerente já gravam tudo acima)
+        allow update: if membro(loja) && situacaoDoPedido();
       }
     }
   }
