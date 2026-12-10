@@ -105,3 +105,6 @@ html.site-aviso-pg, html.site-aviso-pg body { background: #24392C; color: #EFEBE
 .site-aviso-bt:focus-visible { outline: 3px solid #EFEBE1; outline-offset: 3px; }
 .cap-grid.so-tx { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
 .prod span.ft.ini { display: grid; place-items: center; background: color-mix(in srgb, var(--f) 85%, var(--k)); color: var(--k); font: 700 3rem var(--serif, serif); }
+
+/* loja sem logo: a inicial (Kanit) num círculo na cor de destaque */
+.logo.logo-ini { display: grid; place-items: center; background: var(--d); font: 700 48px/1 'Kanit', system-ui, sans-serif; }

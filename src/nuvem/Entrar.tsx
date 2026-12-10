@@ -23,8 +23,8 @@ export function Entrar(p: { fase: Fase; email: string; erro: string; entrar: () 
       <section className="entrar-marca" aria-label="Orbitei">
         <img src={LOGO} alt="Orbitei" className="entrar-logo" />
         <div className="entrar-chamada">
-          <h1>Bem-vindo de volta à órbita.</h1>
-          <p>Entre e a sua loja abre sozinha, no jeito dela: restaurante, loja ou empório.</p>
+          <h1>Sua loja em órbita.</h1>
+          <p>Entre com a conta Google. Se você já tem loja, ela abre do jeito que ficou; se é a primeira vez, você cadastra a sua.</p>
         </div>
         <span className="entrar-assina">Um sistema Ominis</span>
       </section>
@@ -64,6 +64,7 @@ export function Entrar(p: { fase: Fase; email: string; erro: string; entrar: () 
           </p>
           <p className="entrar-nota">Depois de entrar, você escolhe a loja ou cadastra a primeira.</p>
         </div>
+        <p className="entrar-rodape">Um sistema Ominis</p>
       </main>
     </div>
   );

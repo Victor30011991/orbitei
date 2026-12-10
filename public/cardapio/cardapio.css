@@ -133,6 +133,7 @@ img { display: block; }
 .invalido { border-color: var(--danger) !important; box-shadow: 0 0 0 1px var(--danger); }
 .aviso { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--f) 70%, #fff); font-size: .85rem; color: #4b3c33; }
 .aviso.fechado { background: #fff1d6; margin-top: 12px; }
+.aviso.limite { margin-top: 12px; background: #fff1d6; color: #4b3c33; }
 .pix { padding: 12px; border: 1px dashed var(--line); border-radius: 14px; display: flex; flex-direction: column; gap: 8px; }
 .pix p { margin: 0; font-size: .82rem; color: var(--muted); }
 .pix-cod { display: block; padding: 8px 10px; border-radius: 10px; background: var(--bg); font-size: .72rem; word-break: break-all; max-height: 4.6em; overflow: hidden; user-select: all; }
@@ -520,6 +521,7 @@ html.rest { color-scheme: normal; }
 .rest .det-info p, .rest .aviso { color: var(--r-texto2); }
 .rest .aviso { background: var(--r-sup2); }
 .rest .aviso.fechado { background: var(--r-sup2); color: var(--r-texto); }
+.rest .aviso.limite { color: var(--r-texto); }
 .rest .campo input::placeholder, .rest .campo textarea::placeholder, .rest .r-busca-in::placeholder { color: var(--r-texto2); opacity: .85; }
 .rest .seg button.on { background: var(--r-acao); color: var(--r-acao-t); }
 .rest .aviso-flutuante { background: var(--r-texto); color: var(--r-bg); }
@@ -614,4 +616,74 @@ html.site-aviso-pg, html.site-aviso-pg body { background: #24392C; color: #EFEBE
 @media (min-width: 800px) {
   html:not(.rest) .wrap { max-width: 760px; }
   html:not(.rest) .nav-in { max-width: 760px; }
+}
+
+/* ---------- rodada 2 de testes (fix-visual) ---------- */
+/* V2: loja sem logo: a inicial do nome (Kanit) num círculo na cor de destaque */
+.logo-ini { display: grid; place-items: center; border-radius: 50%; background: var(--d); color: var(--on-d); font-family: 'Kanit', var(--serif); font-weight: 700; line-height: 1; }
+.logo-mini.logo-ini { font-size: 1.5rem; border-color: var(--p); }
+.cv-logo.logo-ini { font-size: 48px; }
+.r-logo .logo-ini { width: 100%; height: 100%; background: var(--r-selo); color: var(--r-selo-t); font: 700 48px/1 'Kanit', var(--serif); }
+.rest .cv-logo.logo-ini { width: 128px; height: 128px; background: var(--r-selo); color: var(--r-selo-t); font: 700 48px/1 'Kanit', var(--serif); border-color: var(--r-sup2); }
+
+/* V3: sem foto. Seção sem nenhuma foto: lista só de texto. Seção com algumas: bloco na cor da loja a 18% */
+.r-sem-ft { display: block; width: 100%; height: 100%; background: color-mix(in srgb, var(--r-faixa) 18%, var(--r-sup)); }
+.r-card-foto.r-sem-ft { border-radius: inherit; }
+.r-linha.r-linha-tx { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 12px 14px 18px; min-height: 0; }
+.r-linha-tx .r-card-desc { -webkit-line-clamp: 2; }
+
+/* V9: "Fechado" legível no tema escuro (a cor vem do tema: #FF8A7A) */
+.r-st { font-weight: 600; }
+
+/* aviso do limite de produtos no pedido */
+.aviso.limite { font-weight: 600; }
+
+/* V4 e V5: barra do topo no computador (restaurante e empório): logo pequeno e nome à esquerda */
+.r-tb-marca { display: none; }
+/* empório: a barra usa as cores do empório */
+html:not(.rest) .r-tb {
+  --r-bg: var(--bg); --r-sup: var(--card); --r-sup2: color-mix(in srgb, var(--d) 22%, var(--card));
+  --r-texto: var(--ink); --r-texto2: var(--muted); --r-linha: var(--line);
+  --r-acao: var(--p); --r-acao-t: var(--on-p); --r-dest: var(--d); --r-dest-t: var(--on-d);
+}
+@media (min-width: 900px) {
+  html .nav { top: 0; bottom: auto; padding: 0; pointer-events: auto; }
+  html body .nav .nav-in { display: none; }
+  html .r-tb { display: block; background: var(--r-bg); border-bottom: 1px solid var(--r-linha); }
+  html body:has(.r-tb) { padding-top: 64px; }
+  .r-tb-marca { display: flex; align-items: center; gap: 10px; flex: none; max-width: 260px; min-height: 44px; color: var(--r-texto); text-decoration: none; }
+  .r-tb-logo { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--r-sup); }
+  .r-tb-logo.logo-ini { font-size: 18px; border: 0; }
+  .rest .r-tb-logo.logo-ini { background: var(--r-selo); color: var(--r-selo-t); }
+  .r-tb-nome { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+  .r-tb-nome b { font: 600 15px/1.2 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r-tb-st { font-size: 12px; color: var(--r-texto2); white-space: nowrap; }
+  .r-tb-st.aberto { color: var(--ok); font-weight: 600; }
+  .r-tb-marca:focus-visible { outline: 3px solid var(--r-acao); outline-offset: 3px; border-radius: 8px; }
+  a.r-tb-ic { text-decoration: none; }
+
+  /* restaurante: faixa de 96px e logo de 88px (os produtos sobem) */
+  .r-faixa { height: 96px; }
+  .r-logo { width: 88px; height: 88px; margin-top: -48px; border-width: 4px; }
+  .r-logo-img { padding: 5px; }
+  .r-nome { font-size: 2.2rem; margin-top: 8px; }
+
+  /* empório: a barra faz o papel do topo e dos quadradinhos */
+  html:not(.rest) .topo-loja { display: none; }
+  html:not(.rest) #conteudo > .rol { display: none; }
+  html:not(.rest) .busca-caixa { margin-top: 20px; }
+  html:not(.rest) .wrap { padding-bottom: 48px; }
+}
+.secao-seguinte { margin-top: 8px; }
+.ver-todos { display: flex; margin: 16px auto 0; }
+/* tema claro: a ação é a cor da faixa; a inicial usa a outra cor do par */
+html[data-tema="claro"] .r-logo .logo-ini, html[data-tema="claro"] .cv-logo.logo-ini, html[data-tema="claro"] .r-tb-logo.logo-ini { background: var(--r-dest); color: var(--r-dest-t); }
+@media (min-width: 900px) {
+  /* restaurante no computador: logo à esquerda, nome e informações ao lado (menos altura antes dos produtos) */
+  .r-topo { display: grid; grid-template-columns: minmax(24px, 1fr) 88px minmax(0, 964px) minmax(24px, 1fr); column-gap: 20px; align-items: start; text-align: left; padding: 0; }
+  .r-faixa { grid-column: 1 / -1; margin: 0; }
+  .r-logo { grid-column: 2; grid-row: 2 / span 3; }
+  .r-nome, .r-slogan, .r-info { grid-column: 3; }
+  .r-nome { margin: 12px 0 0; }
+  .r-info { justify-content: flex-start; }
 }

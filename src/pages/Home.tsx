@@ -79,15 +79,15 @@ export default function Home() {
         <div>
           <h2>Como seus dados são guardados</h2>
           <p className="muted">
-            Com <strong>Entrar na nuvem</strong> (no menu), tudo fica salvo sozinho e aparece em todos os aparelhos da equipe. Sem a nuvem, o arquivo Excel é a base: salve antes de fechar (o sistema avisa). O <strong>Backup (.txt)</strong> guarda uma cópia de tudo, por segurança.
+            Tudo fica salvo na nuvem, em todos os aparelhos da equipe. Se quiser uma cópia guardada com você, baixe o <strong>Backup (.txt)</strong> ou o Excel.
           </p>
         </div>
         <ol className="steps">
           <li>
             <span>1</span>
             <div>
-              <strong>Entre na nuvem</strong>
-              <small>Com a conta Google da loja: salva sozinho, em todos os aparelhos.</small>
+              <strong>Chame a equipe</strong>
+              <small>Em Equipe, convide quem trabalha com você. Cada pessoa entra com a própria conta Google.</small>
             </div>
           </li>
           <li>

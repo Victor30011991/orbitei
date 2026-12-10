@@ -214,8 +214,14 @@
 
     // abertura
     var st = L.statusHorario(lj.horarios, new Date());
-    var logo = h('img', { class: 'logo', src: lj.logo || '../logo.jpg', alt: 'Logomarca de ' + (lj.nome || 'loja') });
-    logo.addEventListener('error', function () { logo.hidden = true; });
+    // sem logo da loja: a inicial do nome num círculo na cor de destaque (o logo do Orbitei não é da loja)
+    var inicial = function () {
+      var n = parseInt(cores.d.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+      var claro = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.18;
+      return h('span', { class: 'logo logo-ini', 'aria-hidden': 'true', style: 'color:' + (claro ? '#17231A' : '#FFFFFF'), text: String(lj.nome || 'L').trim().charAt(0).toUpperCase() });
+    };
+    var logo = lj.logo ? h('img', { class: 'logo', src: lj.logo, alt: 'Logomarca de ' + (lj.nome || 'loja') }) : inicial();
+    if (lj.logo) logo.addEventListener('error', function () { if (logo.parentNode) logo.parentNode.replaceChild(inicial(), logo); });
     var cv = h('canvas', { id: 'graos', 'aria-hidden': 'true' });
     var capsBase = (Array.isArray(e.capitulos) ? e.capitulos : []).filter(function (c) { return c && c.n; }).slice(0, 5);
     var primeiro = capsBase.length ? 'cap-0' : 'como';

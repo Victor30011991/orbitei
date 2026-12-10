@@ -221,8 +221,24 @@
    * Pedido para gravar na nuvem (a loja vê na hora, na tela Pedidos).
    * dados: { itens: [{ i, n, g, total }], nome, telefone, endereco, obs, origem }
    */
+  /** Máximo de produtos diferentes num pedido (as regras da nuvem guardam até 40 linhas). */
+  var LIMITE_ITENS = 40;
+  /**
+   * Linhas que o pedido ocupa: cada produto conta 1; um kit conta as partes dele (vira um produto por parte na loja).
+   * linhasDe(chave) devolve quantas linhas aquela chave ocupa (padrão 1).
+   */
+  function linhasNoPedido(carrinho, linhasDe) {
+    return Object.keys(carrinho || {}).reduce(function (s, k) { return s + (carrinho[k] ? Math.max(1, (linhasDe && linhasDe(k)) || 1) : 0); }, 0);
+  }
+  /** Ainda cabe esta chave no pedido? O que já está no pedido sempre cabe (só muda a quantidade). */
+  function cabeNoPedido(carrinho, chave, linhasDe) {
+    if (carrinho && carrinho[chave]) return true;
+    var novo = Math.max(1, (linhasDe && linhasDe(chave)) || 1);
+    return linhasNoPedido(carrinho, linhasDe) + novo <= LIMITE_ITENS;
+  }
+
   function pedidoNuvem(d) {
-    var itens = d.itens.slice(0, 40).map(function (it) {
+    var itens = d.itens.slice(0, LIMITE_ITENS).map(function (it) {
       var x = { n: String(it.n).slice(0, 120), g: Math.round(it.g), t: Math.round(it.total) };
       if (it.i) x.i = String(it.i).slice(0, 64);
       if (it.ud) x.u = String(it.ud).slice(0, 40);
@@ -373,7 +389,7 @@
     var acao = cheio(escuro ? d : p, tintaClara, tintaEscura);
     var dest = cheio(escuro ? p : d, tintaClara, tintaEscura);
     var ok = ajustarContraste(escuro ? '#6CCB8F' : '#2F7D4F', sup2, 4.5);
-    var fechado = ajustarContraste(escuro ? '#E79A8C' : '#A3261A', sup2, 4.5);
+    var fechado = ajustarContraste(escuro ? '#FF8A7A' : '#A3261A', sup2, 4.5);
     var faixa = cheio(p, tintaClara, tintaEscura);
     return {
       escuro: escuro,
@@ -412,6 +428,9 @@
     lerPublico: lerPublico,
     urlWhatsapp: urlWhatsapp,
     pedidoNuvem: pedidoNuvem,
+    LIMITE_ITENS: LIMITE_ITENS,
+    linhasNoPedido: linhasNoPedido,
+    cabeNoPedido: cabeNoPedido,
     lojaDoLink: lojaDoLink,
     nuvemDaLoja: nuvemDaLoja,
     resumoEntrega: resumoEntrega,
