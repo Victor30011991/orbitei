@@ -159,3 +159,9 @@ export async function criarLoja(link: string, nome: string, email: string): Prom
   localStorage.setItem(DB, JSON.stringify(d));
   return true;
 }
+export async function mudarPlano(loja: string, plano: Acesso['plano']): Promise<void> {
+  const d = ler();
+  if (!d[`acessos/${loja}`]) throw Object.assign(new Error('loja não existe'), { code: 'not-found' });
+  d[`acessos/${loja}`] = { ...d[`acessos/${loja}`], plano };
+  localStorage.setItem(DB, JSON.stringify(d));
+}

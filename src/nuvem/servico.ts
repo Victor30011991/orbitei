@@ -207,3 +207,8 @@ export async function criarLoja(link: string, nome: string, email: string): Prom
     throw e;
   }
 }
+
+/** Ominis: muda o plano de uma loja (as regras só deixam a Ominis mexer no plano). */
+export async function mudarPlano(loja: string, plano: Acesso['plano']): Promise<void> {
+  await updateDoc(doc(db, 'acessos', loja), { plano });
+}
