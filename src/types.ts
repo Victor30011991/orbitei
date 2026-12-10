@@ -285,6 +285,12 @@ export interface VisualCardapio {
   papel?: string;
   /** letra dos títulos */
   letra?: 'slab' | 'classica' | 'simples';
+  /** estilo do catálogo: empório (padrão, lista por peso) ou restaurante (cartões com foto, tema escuro/claro) */
+  estilo?: 'emporio' | 'restaurante';
+  /** modo restaurante: tema da página (padrão: escuro) */
+  tema?: 'escuro' | 'claro';
+  /** modo restaurante: fundo do tema escuro (vem do par de cores escolhido) */
+  escuro?: string;
 }
 
 /** Um capítulo da página de entrada: um tempero que pinta a tela ao rolar. */
