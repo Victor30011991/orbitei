@@ -1,6 +1,9 @@
 import { useApp } from '../state/store';
 import { Icon } from '../ui/icons';
 import { useNuvem } from './NuvemProvider';
+import './entrar.css';
+
+const rotuloTrocar = (lojas: number) => (lojas > 1 ? 'Trocar loja' : 'Cadastrar outra loja');
 
 /** Situação da nuvem e do salvamento, na barra lateral. */
 export function NuvemBox() {
@@ -30,11 +33,9 @@ export function NuvemBox() {
       {n.loja && (n.fase === 'conectado' || n.fase === 'sincronizando') && (
         <span className="savebox-loja">
           <Icon name="store" size={15} /> <strong>{n.loja.nome}</strong>
-          {(n.lojas.length > 1 || n.lojas.some((l) => l.id !== n.loja?.id)) && (
-            <button type="button" className="savebox-sair" onClick={n.trocarLoja}>
-              Trocar
-            </button>
-          )}
+          <button type="button" className="savebox-sair savebox-trocar" onClick={n.trocarLoja} title="Abrir outra loja ou cadastrar uma nova">
+            {rotuloTrocar(n.lojas.length)}
+          </button>
         </span>
       )}
       {n.erro && n.fase === 'desligado' && <span className="savebox-msg">{n.erro}</span>}
@@ -49,10 +50,29 @@ export function NuvemBox() {
         </button>
       )}
       {ligado && (
-        <button type="button" className="savebox-sair" onClick={n.sair} title="Sair da nuvem neste aparelho">
-          <Icon name="logout" size={15} /> <span>Sair</span> <span className="savebox-email">({n.email})</span>
+        <button type="button" className="savebox-sair" onClick={n.sair} disabled={n.saindo} title="Sair da nuvem neste aparelho">
+          <Icon name="logout" size={15} /> <span>{n.saindo ? 'Enviando antes de sair…' : 'Sair'}</span> <span className="savebox-email">({n.email})</span>
         </button>
       )}
     </>
+  );
+}
+
+/** No menu do celular: a loja aberta, trocar/cadastrar outra e sair. Só aparece com a nuvem conectada. */
+export function NuvemMenu() {
+  const n = useNuvem();
+  if (!n.loja || n.fase !== 'conectado') return null;
+  return (
+    <div className="nav-grupo nav-conta">
+      <span className="nav-titulo">{n.loja.nome}</span>
+      <button type="button" className="nav-item" onClick={n.trocarLoja}>
+        <Icon name="store" />
+        <span>{rotuloTrocar(n.lojas.length)}</span>
+      </button>
+      <button type="button" className="nav-item" onClick={n.sair} disabled={n.saindo}>
+        <Icon name="logout" />
+        <span>{n.saindo ? 'Enviando…' : 'Sair'}</span>
+      </button>
+    </div>
   );
 }

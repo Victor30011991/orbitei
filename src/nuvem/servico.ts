@@ -26,6 +26,7 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  waitForPendingWrites,
 } from 'firebase/firestore';
 import type { Pedido, Product, Registro, StoreInfo, Venda } from '../types';
 import { pedidoDe } from '../core/clientes';
@@ -51,8 +52,8 @@ const db = initializeFirestore(app, {
   ignoreUndefinedProperties: true,
 });
 
-export function aoMudarUsuario(cb: (u: { email: string; verificado: boolean } | null) => void): () => void {
-  return onAuthStateChanged(auth, (u: User | null) => cb(u ? { email: (u.email ?? '').toLowerCase(), verificado: u.emailVerified } : null));
+export function aoMudarUsuario(cb: (u: { email: string; verificado: boolean; nome?: string } | null) => void): () => void {
+  return onAuthStateChanged(auth, (u: User | null) => cb(u ? { email: (u.email ?? '').toLowerCase(), verificado: u.emailVerified, nome: u.displayName ?? '' } : null));
 }
 
 export async function entrar(): Promise<void> {
@@ -223,3 +224,6 @@ export async function salvarEquipe(loja: string, equipe: string[], papeis: Acess
 export async function mudarPlano(loja: string, plano: Acesso['plano']): Promise<void> {
   await updateDoc(doc(db, 'acessos', loja), { plano });
 }
+
+/** Espera todas as gravações deste aparelho chegarem ao servidor (sem internet, fica esperando). */
+export const esperarEnvios = () => waitForPendingWrites(db);

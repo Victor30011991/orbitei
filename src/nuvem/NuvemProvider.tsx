@@ -10,14 +10,16 @@ import { Button, Modal } from '../ui/ui';
 import { defaultSettings, defaultStore } from '../core/defaults';
 import { ehOminis, linkDe, problemaNoLink, sugestoes, type Acesso } from '../core/lojas';
 import { EscolherLoja } from './EscolherLoja';
+import { Entrar } from './Entrar';
 import { COLECOES, definirLoja, dividir, igual, inicioJanela, juntar, nuvemVazia, planejarEscritas, type Nuvem } from './modelo';
 import type { Parte } from './servico';
 
 type Servico = typeof import('./servico');
 
-/** Nome curto de quem está usando, para gravar em vendas, caixa e histórico. */
-export const NOMES: Record<string, string> = { 'j.victor.baros.live@gmail.com': 'Victor', 'samara778@gmail.com': 'Samara' };
-export const nomeDe = (email: string) => NOMES[email] ?? (email ? email.split('@')[0] : '');
+/** Nome curto de quem está usando, para gravar em vendas, caixa e histórico: o primeiro nome da conta Google, ou o começo do e-mail. */
+export const nomeDe = (email: string, nome = '') => nome.trim().split(/\s+/)[0] || (email ? email.split('@')[0] : '');
+/** A nuvem existe neste site (Firebase configurado ou nuvem de teste). Sem ela, o sistema abre direto, só neste aparelho. */
+const NUVEM_LIGADA = !!(import.meta.env.VITE_NUVEM_FALSA || import.meta.env.VITE_FB_PROJECT_ID);
 const MARCA = 'orbitei.nuvem';
 /** Loja cujos dados estão guardados neste aparelho. */
 const LOJA_AQUI = 'orbitei.loja';
@@ -27,6 +29,8 @@ export type Fase = 'desligado' | 'carregando' | 'lojas' | 'cadastro' | 'sincroni
 interface NuvemCtx {
   fase: Fase;
   email: string;
+  /** nome da conta Google de quem entrou (pode vir vazio) */
+  nome: string;
   online: boolean;
   /** gravações esperando a confirmação da internet */
   enviando: boolean;
@@ -46,6 +50,8 @@ interface NuvemCtx {
   tentarDeNovo: () => void;
   /** lê de novo as lojas (e a loja aberta) depois de mudar a equipe */
   recarregarLojas: () => Promise<void>;
+  /** saindo: esperando as últimas alterações chegarem à nuvem */
+  saindo: boolean;
 }
 
 const Ctx = createContext<NuvemCtx | null>(null);
@@ -88,6 +94,12 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   const { state, act } = useApp();
   const [fase, setFase] = useState<Fase>(() => (lerMarca() ? 'carregando' : 'desligado'));
   const [email, setEmail] = useState('');
+  const [nome, setNome] = useState('');
+  const nomeRef = useRef('');
+  nomeRef.current = nome;
+  const [saindo, setSaindo] = useState(false);
+  /** quis sair, mas ainda há alterações que não chegaram à nuvem */
+  const [avisoSair, setAvisoSair] = useState(false);
   const [erro, setErro] = useState('');
   const [pendentes, setPendentes] = useState(0);
   const [loja, setLoja] = useState<Acesso | null>(null);
@@ -138,7 +150,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
     const atual = dividir(stateRef.current);
     const ops = planejarEscritas(base.current, atual);
     if (!ops.length) return;
-    const regs = registrosDe(base.current, atual, nomeDe(emailRef.current));
+    const regs = registrosDe(base.current, atual, nomeDe(emailRef.current, nomeRef.current));
     if (regs.length) s.registrar(regs).catch(() => undefined);
     base.current = atual;
     setPendentes((n) => n + 1);
@@ -225,11 +237,13 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   );
 
   const carregarLojas = useCallback(
-    async (s: Servico, mail: string) => {
+    async (s: Servico, mail: string, mostrar = false) => {
       ir('carregando');
       const lista = await s.minhasLojas(mail, ehOminis(mail));
       setLojas(lista);
       if (!lista.length) return ir('cadastro');
+      // trocar de loja: mostra sempre a lista (também para cadastrar outra)
+      if (mostrar) return ir('lojas');
       const aqui = lerLojaAqui();
       const mesma = lista.find((l) => l.id === aqui);
       // quem só tem uma loja (ou já usava uma neste aparelho) entra direto
@@ -257,6 +271,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
         return;
       }
       setEmail(u.email);
+      setNome(u.nome ?? '');
       if (!u.verificado) {
         ir('negado');
         marcar(false);
@@ -374,12 +389,27 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
       });
   }, [iniciar, ir]);
 
+  /** Abre a lista de lojas sem largar a aberta: se desistir, volta para ela como estava. */
   const trocarLoja = useCallback(() => {
-    enviar();
-    pararOuvir.current?.();
-    pararOuvir.current = null;
-    if (svc.current && emailRef.current) carregarLojas(svc.current, emailRef.current).catch(falhar);
+    if (faseRef.current === 'conectado') enviar();
+    if (svc.current && emailRef.current) carregarLojas(svc.current, emailRef.current, true).catch(falhar);
   }, [enviar, carregarLojas, falhar]);
+
+  /** Fecha a lista de lojas e continua na loja que já estava aberta. */
+  const voltarParaLoja = useCallback(() => {
+    if (!lojaRef.current) return;
+    ir('conectado');
+    aplicar();
+  }, [aplicar, ir]);
+
+  /** Escolheu na lista: a mesma loja só fecha a lista; outra é aberta do zero. */
+  const escolherLoja = useCallback(
+    (a: Acesso) => {
+      if (lojaRef.current?.id === a.id && pararOuvir.current) return voltarParaLoja();
+      abrir(a);
+    },
+    [abrir, voltarParaLoja],
+  );
 
   /** Painel da Ominis: manda o que falta e abre a loja escolhida. */
   const abrirLoja = useCallback(
@@ -408,16 +438,52 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
     [abrir],
   );
 
-  const sair = useCallback(() => {
-    enviar();
-    setLoja(null);
-    definirLoja('');
+  /** Tela limpa: nada da loja (produtos, custos, margens) fica à vista depois de sair. */
+  const limpar = useCallback(() => {
+    const vazio = { lista: { nome: 'Minha lista de preços', produtos: [], categorias: [] }, loja: defaultStore(), config: defaultSettings() };
+    stateRef.current = { ...stateRef.current, ...vazio, sujo: false, intacto: true, ultimaImportacao: null };
+    act.nuvem(vazio);
+    // volta a contar como "nada digitado", para a próxima entrada abrir a loja sem perguntar qual lista vale
+    act.novaLista();
+    base.current = nuvemVazia();
+    ultimoCardapio.current = '';
+    ultimaEntrada.current = '';
+  }, [act]);
+
+  /**
+   * Sai da nuvem neste aparelho. Antes, manda o que falta e espera chegar;
+   * se ainda houver alteração presa (sem internet), avisa e não apaga nada.
+   */
+  const sair = useCallback(async () => {
+    const s = svc.current;
+    if (faseRef.current === 'conectado') enviar();
+    if (s && lojaRef.current) {
+      setSaindo(true);
+      const chegou = await Promise.race([
+        s.esperarEnvios().then(
+          () => true,
+          () => false,
+        ),
+        new Promise<boolean>((r) => setTimeout(() => r(false), navigator.onLine ? 10000 : 600)),
+      ]);
+      setSaindo(false);
+      if (!chegou) {
+        setAvisoSair(true);
+        return;
+      }
+    }
+    setAvisoSair(false);
     pararOuvir.current?.();
     pararOuvir.current = null;
+    lojaRef.current = null;
+    setLoja(null);
+    setLojas([]);
+    definirLoja('');
     marcar(false);
     ir('desligado');
-    void svc.current?.sair();
-  }, [enviar, ir]);
+    limpar();
+    void s?.sair();
+  }, [enviar, ir, limpar]);
 
   const tentarDeNovo = useCallback(() => {
     if (svc.current && email && loja) ouvir();
@@ -444,27 +510,50 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   };
 
   const value = useMemo<NuvemCtx>(
-    () => ({ fase, email, online, enviando: pendentes > 0, erro, servico, loja, lojas, trocarLoja, abrirLoja, entrar, sair, tentarDeNovo, recarregarLojas }),
-    [fase, email, online, pendentes, erro, servico, loja, lojas, trocarLoja, abrirLoja, entrar, sair, tentarDeNovo, recarregarLojas],
+    () => ({ fase, email, nome, online, enviando: pendentes > 0, erro, servico, loja, lojas, trocarLoja, abrirLoja, entrar, sair: () => void sair(), tentarDeNovo, recarregarLojas, saindo }),
+    [fase, email, nome, online, pendentes, erro, servico, loja, lojas, trocarLoja, abrirLoja, entrar, sair, tentarDeNovo, recarregarLojas, saindo],
   );
 
   const nuvemTem = base.current.produtos.size;
+  // com a nuvem no site, quem não entrou (ou ainda não abriu uma loja) vê a tela Entrar, e não o sistema
+  const naPorta = NUVEM_LIGADA && !loja && (fase === 'desligado' || fase === 'negado' || fase === 'carregando' || fase === 'lojas' || fase === 'cadastro' || fase === 'erro');
   return (
     <Ctx.Provider value={value}>
-      {children}
+      {naPorta ? <Entrar fase={fase} email={email} erro={erro} entrar={entrar} tentarDeNovo={tentarDeNovo} /> : children}
       <EscolherLoja
         aberto={fase === 'lojas' || fase === 'cadastro'}
         cadastro={fase === 'cadastro'}
         lojas={lojas}
         email={email}
+        nome={nome}
         ominis={ehOminis(email)}
-        abrir={abrir}
+        aberta={loja?.id ?? ''}
+        abrir={escolherLoja}
         novaLoja={() => ir('cadastro')}
         voltar={lojas.length ? () => ir('lojas') : undefined}
+        cancelar={loja ? voltarParaLoja : undefined}
         cadastrar={cadastrar}
         sugerirLink={linkDe}
-        sair={sair}
+        sair={() => void sair()}
       />
+      <Modal
+        open={avisoSair}
+        title="Ainda falta enviar"
+        onClose={() => setAvisoSair(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAvisoSair(false)}>
+              Continuar conectado
+            </Button>
+            <Button onClick={() => void sair()} disabled={saindo}>
+              {saindo ? 'Enviando…' : 'Tentar sair de novo'}
+            </Button>
+          </>
+        }
+      >
+        <p>Algumas alterações ainda não chegaram à nuvem{online ? '' : ', porque o aparelho está sem internet'}.</p>
+        <p className="muted">Se sair agora, elas se perdem. Por isso nada foi apagado desta tela: conecte à internet e tente sair de novo.</p>
+      </Modal>
       <Modal
         open={fase === 'escolher'}
         title="Qual lista vale?"
@@ -495,7 +584,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
 /** Nome de quem está usando (vazio fora da nuvem). */
 export function useQuem(): string {
   const n = useNuvem();
-  return n.fase === 'conectado' ? nomeDe(n.email) : '';
+  return n.fase === 'conectado' ? nomeDe(n.email, n.nome) : '';
 }
 
 export function useNuvem() {

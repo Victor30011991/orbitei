@@ -18,13 +18,13 @@ const ouvintes = new Set<() => void>();
 window.addEventListener('storage', (e) => e.key === DB && ouvintes.forEach((f) => f()));
 const avisar = () => setTimeout(() => ouvintes.forEach((f) => f()), 30);
 
-let aoUsuario: ((u: { email: string; verificado: boolean } | null) => void) | null = null;
+let aoUsuario: ((u: { email: string; verificado: boolean; nome?: string } | null) => void) | null = null;
 const usuario = () => {
   const e = localStorage.getItem(USU);
-  return e ? { email: e, verificado: true } : null;
+  return e ? { email: e, verificado: true, nome: (window as unknown as { nomeFalso?: string }).nomeFalso ?? '' } : null;
 };
 
-export function aoMudarUsuario(cb: (u: { email: string; verificado: boolean } | null) => void) {
+export function aoMudarUsuario(cb: (u: { email: string; verificado: boolean; nome?: string } | null) => void) {
   aoUsuario = cb;
   setTimeout(() => cb(usuario()), 10);
   return () => {
@@ -64,6 +64,7 @@ function resolver(atual: unknown, v: unknown): unknown {
 }
 
 export async function gravar(ops: Op[]) {
+  if (!navigator.onLine) presoSemInternet = true;
   // como o servidor de verdade: uma gravação de cada vez, mesmo com várias abas
   await navigator.locks.request('falso.db', async () => aplicarNoBanco(ops));
   avisar();
@@ -180,3 +181,10 @@ export async function mudarPlano(loja: string, plano: Acesso['plano']): Promise<
   d[`acessos/${loja}`] = { ...d[`acessos/${loja}`], plano };
   localStorage.setItem(DB, JSON.stringify(d));
 }
+
+/** Como o Firestore: gravações feitas sem internet ficam "pendentes" até a conexão voltar. */
+let presoSemInternet = false;
+window.addEventListener('online', () => {
+  presoSemInternet = false;
+});
+export const esperarEnvios = (): Promise<void> => (presoSemInternet ? new Promise(() => undefined) : Promise.resolve());
