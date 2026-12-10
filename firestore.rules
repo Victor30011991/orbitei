@@ -41,12 +41,22 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estoque'])
         && request.resource.data.estoque is number;
     }
-    // vendas de um dia: {dia, v: {id: venda}}
+    // vendas de um dia: {dia, v: {id: venda}, c?: id da venda cancelada pelo caixa nesta gravação}
     function diaDeVendas(dia) {
       return dia.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && request.resource.data.keys().hasOnly(['dia', 'v'])
+        && request.resource.data.keys().hasOnly(['dia', 'v', 'c'])
         && request.resource.data.dia == dia
         && request.resource.data.v is map;
+    }
+    // caixa: só acrescenta vendas. A única venda já gravada que pode mudar é a indicada em `c`
+    // (o sistema manda um cancelamento por vez), e ela só ganha `cancelada`. Valor, itens e pagamento não mudam.
+    function soAcrescentaOuCancela() {
+      let mudou = request.resource.data.v.diff(resource.data.v).changedKeys();
+      let c = request.resource.data.get('c', '');
+      return mudou.size() == 0
+        || (c is string && mudou.hasOnly([c])
+          && request.resource.data.v[c].diff(resource.data.v[c]).affectedKeys().hasOnly(['cancelada'])
+          && request.resource.data.v[c].cancelada is string);
     }
     // pedido: só a situação e a venda pausada ligada a ele
     function situacaoDoPedido() {
@@ -152,7 +162,8 @@ service cloud.firestore {
       match /vendasDia/{dia} {
         allow create: if membro(loja) && diaDeVendas(dia);
         allow update: if membro(loja) && diaDeVendas(dia)
-          && request.resource.data.v.diff(resource.data.v).removedKeys().size() == 0;
+          && request.resource.data.v.diff(resource.data.v).removedKeys().size() == 0
+          && soAcrescentaOuCancela();
       }
       // caixa: clientes, contas a receber e caixa do dia (cria e altera; apagar é de dono e gerente)
       match /{col}/{id} {

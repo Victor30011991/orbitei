@@ -27,6 +27,8 @@ import {
   writeBatch,
   type DocumentData,
   waitForPendingWrites,
+  terminate,
+  clearIndexedDbPersistence,
 } from 'firebase/firestore';
 import type { Pedido, Product, Registro, StoreInfo, Venda } from '../types';
 import { pedidoDe } from '../core/clientes';
@@ -232,3 +234,12 @@ export async function renomearLoja(loja: string, nome: string): Promise<void> {
 
 /** Espera todas as gravações deste aparelho chegarem ao servidor (sem internet, fica esperando). */
 export const esperarEnvios = () => waitForPendingWrites(db);
+
+/**
+ * "Sair mesmo assim" (aparelho emprestado, sem internet): desliga o banco e apaga a cópia guardada no aparelho,
+ * com as gravações que não chegaram. Depois disso a página precisa recarregar.
+ */
+export async function descartarFila(): Promise<void> {
+  await terminate(db);
+  await clearIndexedDbPersistence(db);
+}

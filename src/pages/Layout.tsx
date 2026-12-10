@@ -6,6 +6,8 @@ import { OrbiteiLogo } from '../components/OrbiteiLogo';
 import { useSaveBackup, useSaveExcel } from '../export/useSave';
 import { NuvemBox } from '../nuvem/NuvemBox';
 import { useNuvem } from '../nuvem/NuvemProvider';
+import { pode, type Acao } from '../core/permissoes';
+import type { Papel } from '../core/lojas';
 import { usePedidos } from '../nuvem/PedidosProvider';
 import { saldo } from '../core/contas';
 import { ehOminis } from '../core/lojas';
@@ -16,6 +18,8 @@ interface ItemNav {
   label: string;
   icon: string;
   end?: boolean;
+  /** o que o papel precisa poder para ver (sem: todos veem) */
+  acao?: Acao;
 }
 /** Menu em grupos: o que se usa no balcão primeiro. */
 const GRUPOS: { titulo: string; itens: ItemNav[] }[] = [
@@ -24,8 +28,8 @@ const GRUPOS: { titulo: string; itens: ItemNav[] }[] = [
     titulo: 'Vender',
     itens: [
       { to: '/vendas', label: 'Vendas (PDV)', icon: 'cart' },
-      { to: '/pedidos', label: 'Pedidos', icon: 'list' },
-      { to: '/orcamento', label: 'Orçamento', icon: 'file' },
+      { to: '/pedidos', label: 'Pedidos', icon: 'sacola' },
+      { to: '/orcamento', label: 'Orçamento', icon: 'file', acao: 'orcamentos' },
       { to: '/clientes', label: 'Clientes', icon: 'user' },
       { to: '/contas', label: 'Contas e fiado', icon: 'calc' },
     ],
@@ -34,31 +38,31 @@ const GRUPOS: { titulo: string; itens: ItemNav[] }[] = [
     titulo: 'Estoque',
     itens: [
       { to: '/produtos', label: 'Produtos', icon: 'box' },
-      { to: '/lotes', label: 'Lotes de compra', icon: 'truck' },
+      { to: '/lotes', label: 'Lotes de compra', icon: 'truck', acao: 'lotes' },
       { to: '/compras', label: 'Lista de compras', icon: 'list' },
-      { to: '/etiquetas', label: 'Etiquetas', icon: 'label' },
-      { to: '/balanca', label: 'Balança', icon: 'scale' },
-      { to: '/categorias', label: 'Categorias', icon: 'tag' },
+      { to: '/etiquetas', label: 'Etiquetas', icon: 'label', acao: 'produtos' },
+      { to: '/balanca', label: 'Balança', icon: 'scale', acao: 'config' },
+      { to: '/categorias', label: 'Categorias', icon: 'tag', acao: 'produtos' },
     ],
   },
   {
     titulo: 'Loja',
     itens: [
-      { to: '/loja', label: 'Minha loja', icon: 'store' },
-      { to: '/equipe', label: 'Equipe', icon: 'user' },
-      { to: '/pagina', label: 'Página da loja', icon: 'menu' },
-      { to: '/kits', label: 'Kits e ofertas', icon: 'tag' },
-      { to: '/posta-ai', label: 'Posta Aí', icon: 'sparkle' },
-      { to: '/precificacao', label: 'Precificação', icon: 'calc' },
+      { to: '/loja', label: 'Minha loja', icon: 'store', acao: 'loja' },
+      { to: '/equipe', label: 'Equipe', icon: 'user', acao: 'loja' },
+      { to: '/pagina', label: 'Página da loja', icon: 'pagina', acao: 'loja' },
+      { to: '/kits', label: 'Kits e ofertas', icon: 'tag', acao: 'loja' },
+      { to: '/posta-ai', label: 'Posta Aí', icon: 'sparkle', acao: 'loja' },
+      { to: '/precificacao', label: 'Precificação', icon: 'calc', acao: 'custos' },
     ],
   },
   {
     titulo: 'Números e arquivos',
     itens: [
-      { to: '/relatorios', label: 'Relatórios', icon: 'chart' },
-      { to: '/pdf', label: 'Gerar PDF', icon: 'pdf' },
-      { to: '/importar', label: 'Importar arquivo', icon: 'upload' },
-      { to: '/excel', label: 'Salvar em Excel', icon: 'sheet' },
+      { to: '/relatorios', label: 'Relatórios', icon: 'chart', acao: 'relatorios' },
+      { to: '/pdf', label: 'Gerar PDF', icon: 'pdf', acao: 'custos' },
+      { to: '/importar', label: 'Importar arquivo', icon: 'upload', acao: 'importar' },
+      { to: '/excel', label: 'Salvar em Excel', icon: 'sheet', acao: 'custos' },
     ],
   },
 ];
@@ -66,9 +70,15 @@ const GRUPOS: { titulo: string; itens: ItemNav[] }[] = [
 const BARRA: ItemNav[] = [
   { to: '/', label: 'Início', icon: 'home', end: true },
   { to: '/vendas', label: 'PDV', icon: 'cart' },
-  { to: '/pedidos', label: 'Pedidos', icon: 'list' },
+  { to: '/pedidos', label: 'Pedidos', icon: 'sacola' },
   { to: '/produtos', label: 'Produtos', icon: 'box' },
 ];
+
+/** Telas que o papel não abre (o menu já as esconde; o endereço digitado também não abre). */
+function telaProibida(papel: Papel, caminho: string): boolean {
+  const item = GRUPOS.flatMap((g) => g.itens).find((n) => n.to !== '/' && (caminho === n.to || caminho.startsWith(`${n.to}/`)));
+  return !!item?.acao && !pode(papel, item.acao);
+}
 
 export default function Layout() {
   const { state } = useApp();
@@ -89,6 +99,7 @@ export default function Layout() {
   const total = state.lista.produtos.length;
   const nuvem = useNuvem();
   const naNuvem = nuvem.fase === 'conectado';
+  const papel = nuvem.papel;
   const nomeLista = !state.lista.nome || state.lista.nome === 'Minha lista de preços' ? 'Loja' : state.lista.nome;
   // com a nuvem ligada tudo se salva sozinho: o Excel sai daqui (continua em "Salvar em Excel", no menu)
   const arquivos = (
@@ -98,12 +109,14 @@ export default function Layout() {
           <Icon name="save" /> Salvar em Excel
         </button>
       )}
-      <button type="button" className="btn btn-ghost-light" onClick={backup} disabled={total === 0 && !state.sujo} title="Baixa um arquivo .txt com tudo o que está no sistema agora">
+      {pode(papel, 'custos') && <button type="button" className="btn btn-ghost-light savebox-backup" onClick={backup} disabled={total === 0 && !state.sujo} title="Baixa um arquivo .txt com tudo o que está no sistema agora">
         <Icon name="download" /> Backup (.txt)
-      </button>
+      </button>}
     </span>
   );
   const ominis = ehOminis(nuvem.email);
+  const grupos = GRUPOS.map((g) => ({ ...g, itens: g.itens.filter((n) => !n.acao || pode(papel, n.acao)) })).filter((g) => g.itens.length);
+  const proibida = telaProibida(papel, pathname);
   const { novos } = usePedidos();
   const hoje = diaLocal(new Date());
   const vencidas = (state.config.contas ?? []).filter((c) => c.tipo === 'pagar' && saldo(c) > 0 && c.vencimento <= hoje).length;
@@ -125,8 +138,16 @@ export default function Layout() {
         <NavLink to="/" className="brand brand-orbitei" aria-label="Orbitei: início">
           <OrbiteiLogo />
         </NavLink>
+        {nuvem.loja && naNuvem && (
+          <div className="sidebar-loja">
+            <strong>{nuvem.loja.nome}</strong>
+            <button type="button" className="sidebar-trocar" onClick={nuvem.trocarLoja} title="Abrir outra loja ou cadastrar uma nova">
+              <Icon name="store" size={16} /> <span>Trocar loja</span>
+            </button>
+          </div>
+        )}
         <nav className={`nav ${menu ? 'aberto' : ''}`} aria-label="Principal" id="menu-principal">
-          {GRUPOS.map((g) => (
+          {grupos.map((g) => (
             <div key={g.titulo || 'inicio'} className="nav-grupo">
               {g.titulo && <span className="nav-titulo">{g.titulo}</span>}
               {g.itens.map((n) => (
@@ -167,7 +188,23 @@ export default function Layout() {
       </aside>
       <main className="main" id="conteudo">
         <Suspense fallback={<div className="page" aria-busy="true"><p className="muted">Abrindo…</p></div>}>
-          <Outlet />
+          {proibida ? (
+            <div className="page narrow">
+              <div className="card">
+                <h1>Esta tela não é do seu papel</h1>
+                <p>
+                  Seu papel nesta loja ({papel}) não abre esta tela. Se precisar dela, peça ao dono da loja.
+                </p>
+                <p>
+                  <NavLink to="/vendas" className="btn btn-primary">
+                    Ir para Vendas (PDV)
+                  </NavLink>
+                </p>
+              </div>
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </Suspense>
       </main>
       <nav className="barra-baixo" aria-label="Atalhos">
