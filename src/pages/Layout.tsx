@@ -44,6 +44,7 @@ const GRUPOS: { titulo: string; itens: ItemNav[] }[] = [
     titulo: 'Loja',
     itens: [
       { to: '/loja', label: 'Minha loja', icon: 'store' },
+      { to: '/equipe', label: 'Equipe', icon: 'user' },
       { to: '/pagina', label: 'Página da loja', icon: 'menu' },
       { to: '/kits', label: 'Kits e ofertas', icon: 'tag' },
       { to: '/posta-ai', label: 'Posta Aí', icon: 'sparkle' },
