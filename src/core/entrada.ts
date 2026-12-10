@@ -1,41 +1,52 @@
 import { LOJA_ID } from './lojaAtual';
-/** Página de entrada da loja (link da bio): abertura, capítulos de tempero, como pedir, destaques e a loja. */
+/** Página de entrada da loja (link da bio): abertura, capítulos, como pedir, destaques e a loja. */
 import type { CapituloEntrada, ConfigEntrada, ImagemSalva, StoreInfo } from '../types';
 
+/**
+ * Capítulos de exemplo (botão "Usar exemplos" no editor). Neutros: servem para empório e restaurante.
+ * Loja nova começa sem capítulos: nada de texto de exemplo publicado como se fosse da loja.
+ */
 export const CAPITULOS_PADRAO: CapituloEntrada[] = [
   {
-    nome: 'Páprica',
-    sub: 'cor de brasa, cheiro de churrasco',
-    texto: 'Doce, defumada ou picante: cada uma tem seu lugar. A defumada dá aquele sabor de fogo de chão sem acender a churrasqueira.',
-    sabia: 'A páprica é feita de pimentões secos e moídos. A defumada passa dias secando na fumaça de lenha.',
-    combina: ['Frango', 'Batata', 'Feijão', 'Molhos'],
+    nome: 'Quem somos',
+    sub: 'a loja por trás do catálogo',
+    texto: 'Conte em poucas linhas como a loja começou e o que vocês fazem de melhor.',
+    sabia: '',
+    combina: [],
     tom: '#B03818',
   },
   {
-    nome: 'Cúrcuma',
-    sub: 'o sol do arroz amarelinho',
-    texto: 'Uma colher de chá muda a cor e o sabor do arroz, do caldo e do frango. É o "açafrão" que a gente usa no dia a dia.',
-    sabia: 'O açafrão verdadeiro vem de uma flor e é bem mais caro. O da cozinha brasileira é a cúrcuma, uma raiz.',
-    combina: ['Arroz', 'Caldos', 'Frango', 'Legumes'],
+    nome: 'O que tem aqui',
+    sub: 'os produtos que mais saem',
+    texto: 'Mostre os produtos que os clientes mais pedem e o que os deixa especiais.',
+    sabia: '',
+    combina: [],
     tom: '#E3A21A',
   },
   {
-    nome: 'Ervas',
-    sub: 'o perfume do fim da receita',
-    texto: 'Orégano, alecrim, manjericão e chimichurri. Secas, rendem mais: uma colher de erva seca vale por três de fresca.',
-    sabia: 'Erva seca entra no começo do preparo; a fresca, só no final, para não perder o aroma.',
-    combina: ['Massas', 'Pizza', 'Carnes', 'Pães'],
+    nome: 'Como atendemos',
+    sub: 'do pedido até a entrega',
+    texto: 'Explique como o pedido chega: retirada no balcão, entrega no bairro, horário de atendimento.',
+    sabia: '',
+    combina: [],
     tom: '#64703A',
   },
 ];
 
+/** Texto de quem ainda não escreveu a própria página. Igual ao PADRAO de public/loja/loja.js. */
 export const ENTRADA_PADRAO: ConfigEntrada = {
-  frase: 'Do nosso pote para a sua panela.',
-  texto: 'Temperos selecionados e produtos naturais, pesados na hora. Peça pelo celular e retire ou receba em casa.',
+  frase: 'Escolha pelo celular e peça pelo WhatsApp.',
+  texto: 'Veja o catálogo, monte o seu pedido e envie para a loja. Retire no balcão ou receba em casa.',
   escuro: '#2B1D17',
-  capitulos: CAPITULOS_PADRAO,
+  capitulos: [],
   fotos: [],
 };
+
+/** Textos de exemplo antigos (de uma loja de temperos): quem ainda está com eles passa a ver o texto neutro. */
+const FRASE_ANTIGA = 'Do nosso pote para a sua panela.';
+const TEXTO_ANTIGO = 'Temperos selecionados e produtos naturais, pesados na hora. Peça pelo celular e retire ou receba em casa.';
+const CAPITULOS_ANTIGOS = ['Páprica|cor de brasa, cheiro de churrasco', 'Cúrcuma|o sol do arroz amarelinho', 'Ervas|o perfume do fim da receita'];
+const ehCapituloAntigo = (c: unknown) => isObj(c) && CAPITULOS_ANTIGOS.includes(`${c.nome}|${c.sub}`) && !c.foto;
 
 /** Paletas prontas: mudam as cores da loja (catálogo e entrada) de uma vez. */
 export const PALETAS: { nome: string; primaria: string; destaque: string; fundo: string; escuro: string }[] = [
@@ -62,7 +73,7 @@ export function capituloDe(v: unknown, i = 0): CapituloEntrada | null {
   if (!isObj(v)) return null;
   const base = CAPITULOS_PADRAO[i % CAPITULOS_PADRAO.length];
   const c: CapituloEntrada = {
-    nome: txt(v.nome, '', 40).trim() || 'Tempero',
+    nome: txt(v.nome, '', 40).trim() || 'Capítulo',
     sub: txt(v.sub, '', 80),
     texto: txt(v.texto, '', 400),
     sabia: txt(v.sabia, '', 300),
@@ -76,10 +87,14 @@ export function capituloDe(v: unknown, i = 0): CapituloEntrada | null {
 /** Lê a configuração da entrada de qualquer origem sem nunca lançar. */
 export function entradaDe(v: unknown): ConfigEntrada | undefined {
   if (!isObj(v)) return undefined;
-  const caps = Array.isArray(v.capitulos) ? v.capitulos.map((c, i) => capituloDe(c, i)).filter((c): c is CapituloEntrada => !!c).slice(0, MAX_CAPITULOS) : ENTRADA_PADRAO.capitulos;
+  // os 3 capítulos de exemplo antigos, sem nenhuma mudança, saem (eram de uma loja de temperos)
+  const antigos = Array.isArray(v.capitulos) && v.capitulos.length > 0 && v.capitulos.every(ehCapituloAntigo);
+  const caps = Array.isArray(v.capitulos) && !antigos ? v.capitulos.map((c, i) => capituloDe(c, i)).filter((c): c is CapituloEntrada => !!c).slice(0, MAX_CAPITULOS) : ENTRADA_PADRAO.capitulos;
+  const frase = txt(v.frase, ENTRADA_PADRAO.frase, 90);
+  const texto = txt(v.texto, ENTRADA_PADRAO.texto, 300);
   return {
-    frase: txt(v.frase, ENTRADA_PADRAO.frase, 90),
-    texto: txt(v.texto, ENTRADA_PADRAO.texto, 300),
+    frase: frase === FRASE_ANTIGA ? ENTRADA_PADRAO.frase : frase,
+    texto: texto === TEXTO_ANTIGO ? ENTRADA_PADRAO.texto : texto,
     escuro: hex(v.escuro, ENTRADA_PADRAO.escuro),
     capitulos: caps,
     fotos: Array.isArray(v.fotos) ? v.fotos.filter((x): x is string => typeof x === 'string' && !!x).slice(0, MAX_FOTOS_LOJA) : [],

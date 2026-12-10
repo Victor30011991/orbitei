@@ -13,11 +13,13 @@
 @font-face{font-family:Poppins;src:url(fontes/poppins-400.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:Poppins;src:url(fontes/poppins-600.woff2) format("woff2");font-weight:600;font-display:swap}
 body{margin:0;background:#EFEBE1}
+[hidden]{display:none!important}
 a{color:#24392C}a:hover{color:#C4601F}
 a:focus-visible,input:focus-visible{outline:3px solid #D2702F;outline-offset:3px}
 .k{font-family:Kanit,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1}
 .rot{font:600 12px Poppins,sans-serif;letter-spacing:.16em;text-transform:uppercase}
-@media (max-width:640px){.menu{display:none!important}header>a[href=".."],header>a[href="../"]{margin-left:auto}h1.k{font-size:60px!important}h2.k{font-size:40px!important}#tudo>div,#preco>div{padding:32px 24px!important}}
+@media (max-width:640px){.menu{display:none!important}header>a[href=".."],header>a[href="../"]{margin-left:auto}h1.k{font-size:60px!important}h2.k{font-size:40px!important}#tudo>div,#preco>div{padding:32px 24px!important}#abre{padding-bottom:32px!important;gap:24px!important}.planeta{width:100%;max-width:360px;height:auto}}
+.tipo-loja{display:block}
 </style>
 </head>
 <body>
@@ -29,12 +31,12 @@ a:focus-visible,input:focus-visible{outline:3px solid #D2702F;outline-offset:3px
 <nav class="menu" style="display: flex; flex-wrap: wrap; gap: 26px; font-size: 15px; flex: 1">
 <a href="#modos" style="text-decoration: none; color: #EFEBE1">Para quem é</a>
 <a href="#tudo" style="text-decoration: none; color: #EFEBE1">O que vem junto</a>
-<a href="#preco" style="text-decoration: none; color: #EFEBE1">Preço</a>
+<a href="#preco" hidden style="text-decoration: none; color: #EFEBE1">Preço</a>
 </nav>
 <a href="../" style="text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 20px; border-radius: 999px; border: 1.5px solid #EFEBE1; color: #EFEBE1">Entrar</a>
 </header>
 
-<section style="max-width: 1240px; margin: 0 auto; padding: 40px 24px 88px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 40px; align-items: center">
+<section id="abre" style="max-width: 1240px; margin: 0 auto; padding: 40px 24px 88px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 40px; align-items: center">
 <div style="display: flex; flex-direction: column; gap: 26px">
 <span class="rot" style="color: #E58A4E">Cardápio · catálogo · caixa</span>
 <h1 class="k" style="margin: 0; font-size: 96px">Sua loja em órbita.</h1>
@@ -45,7 +47,7 @@ a:focus-visible,input:focus-visible{outline:3px solid #D2702F;outline-offset:3px
 </div>
 </div>
 <div style="display: flex; justify-content: center">
-<svg width="460" height="400" viewBox="0 0 460 400" role="img" aria-label="Um planeta com anel e três lojas em órbita">
+<svg class="planeta" width="460" height="400" viewBox="0 0 460 400" role="img" aria-label="Um planeta com anel e três lojas em órbita">
 <g transform="rotate(-16 230 200)"><ellipse cx="230" cy="200" rx="215" ry="62" fill="none" stroke="#EFEBE1" stroke-opacity=".25" stroke-width="1.5"/></g>
 <g transform="rotate(-16 230 200)"><path d="M60 200 A170 44 0 0 1 400 200" fill="none" stroke="#D2702F" stroke-width="9" stroke-linecap="round"/></g>
 <circle cx="230" cy="200" r="104" fill="#EFEBE1"/>
@@ -63,12 +65,12 @@ a:focus-visible,input:focus-visible{outline:3px solid #D2702F;outline-offset:3px
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 18px">
 <a href="#lojas" style="text-decoration: none; color: #17231A; background: #FFFCF5; border-radius: 22px; padding: 22px; display: flex; align-items: center; gap: 16px">
 <span style="width: 64px; height: 64px; border-radius: 50%; background: #F6EEDD; display: flex; align-items: center; justify-content: center; flex: none"><img src="img/jottav.png" alt="" style="width: 54px; height: 54px; object-fit: contain"></span>
-<span style="flex: 1"><span class="k" style="display: block; font-size: 24px">JottaV Burguer</span><span style="font-size: 14px; color: #4B5448">Restaurante · orbitei.com.br/jottavburguer</span></span>
+<span style="flex: 1"><span class="k" style="display: block; font-size: 24px">JottaV Burguer</span><span style="font-size: 14px; color: #4B5448"><span class="tipo-loja">Restaurante</span><span class="tipo-loja">orbitei.com.br/jottavburguer</span></span></span>
 <span style="display: flex"><span style="width: 18px; height: 18px; border-radius: 50%; background: #C8231C"></span><span style="width: 18px; height: 18px; border-radius: 50%; background: #F3B229; margin-left: -6px"></span></span>
 </a>
 <a href="#lojas" style="text-decoration: none; color: #17231A; background: #FFFCF5; border-radius: 22px; padding: 22px; display: flex; align-items: center; gap: 16px">
 <span class="k" style="width: 64px; height: 64px; border-radius: 50%; background: #4F7A63; color: #FFF8EC; display: flex; align-items: center; justify-content: center; font-size: 30px; flex: none">T</span>
-<span style="flex: 1"><span class="k" style="display: block; font-size: 24px">Temperei</span><span style="font-size: 14px; color: #4B5448">Empório · orbitei.com.br/temperei</span></span>
+<span style="flex: 1"><span class="k" style="display: block; font-size: 24px">Temperei</span><span style="font-size: 14px; color: #4B5448"><span class="tipo-loja">Empório</span><span class="tipo-loja">orbitei.com.br/temperei</span></span></span>
 <span style="display: flex"><span style="width: 18px; height: 18px; border-radius: 50%; background: #4F7A63"></span><span style="width: 18px; height: 18px; border-radius: 50%; background: #B5793A; margin-left: -6px"></span></span>
 </a>
 <a href="#criar" style="text-decoration: none; color: #17231A; border: 2px dashed #B9B3A3; border-radius: 22px; padding: 22px; display: flex; align-items: center; gap: 16px">
@@ -134,7 +136,8 @@ a:focus-visible,input:focus-visible{outline:3px solid #D2702F;outline-offset:3px
 </section>
 
 <section id="preco" style="max-width: 1240px; margin: 0 auto; padding: 96px 24px">
-<div style="border-radius: 28px; border: 2px solid #24392C; padding: 44px 52px; display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: center; justify-content: space-between">
+<!-- Bloco de preço escondido até o preço ser definido: tire o "hidden" e troque [SEU PREÇO] e [X]. -->
+<div hidden style="border-radius: 28px; border: 2px solid #24392C; padding: 44px 52px; display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: center; justify-content: space-between">
 <div>
 <h2 class="k" style="margin: 0 0 10px; font-size: 48px">Um preço só, sem taxa por pedido</h2>
 <p style="margin: 0; font-size: 17px; color: #4B5448">[SEU PREÇO] por mês · teste grátis de [X] dias · cancela quando quiser</p>

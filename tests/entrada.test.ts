@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { ENTRADA_PADRAO, LIMITE_FOTOS_ENTRADA, entradaDe, imagensSoltas, linkEntrada, montarEntrada } from '../src/core/entrada';
 import { vitrineDe } from '../src/core/vitrine';
 import { criarBackup, lerBackup } from '../src/core/backup';
@@ -7,17 +8,35 @@ import { defaultSettings, defaultStore } from '../src/core/defaults';
 const foto = (n: number) => 'data:image/jpeg;base64,' + 'A'.repeat(n);
 
 describe('página de entrada', () => {
-  it('sem configuração usa o padrão com 3 capítulos', () => {
+  it('sem configuração usa o padrão neutro, sem capítulos de exemplo', () => {
     const { arquivo } = montarEntrada(defaultStore());
     expect(arquivo.frase).toBe(ENTRADA_PADRAO.frase);
-    expect(arquivo.capitulos.map((c) => c.n)).toEqual(['Páprica', 'Cúrcuma', 'Ervas']);
+    expect(arquivo.capitulos).toEqual([]);
+    expect(JSON.stringify(arquivo)).not.toMatch(/tempero|páprica|cúrcuma|pote|panela/i);
+  });
+  it('texto de exemplo antigo (de loja de temperos) vira o neutro; texto próprio fica', () => {
+    const antigo = { frase: 'Do nosso pote para a sua panela.', texto: 'Temperos selecionados e produtos naturais, pesados na hora. Peça pelo celular e retire ou receba em casa.', capitulos: [
+      { nome: 'Páprica', sub: 'cor de brasa, cheiro de churrasco', texto: 'x' }, { nome: 'Cúrcuma', sub: 'o sol do arroz amarelinho' }, { nome: 'Ervas', sub: 'o perfume do fim da receita' }] };
+    const e = entradaDe(antigo)!;
+    expect(e.frase).toBe(ENTRADA_PADRAO.frase);
+    expect(e.texto).toBe(ENTRADA_PADRAO.texto);
+    expect(e.capitulos).toEqual([]);
+    const proprio = entradaDe({ ...antigo, frase: 'O melhor smash da cidade', capitulos: [...antigo.capitulos, { nome: 'Nosso pão' }] })!;
+    expect(proprio.frase).toBe('O melhor smash da cidade');
+    expect(proprio.capitulos).toHaveLength(4);
+  });
+  it('a página pública usa o mesmo texto padrão', () => {
+    const js = readFileSync('public/loja/loja.js', 'utf8');
+    expect(js).toContain(`frase: '${ENTRADA_PADRAO.frase}'`);
+    expect(js).toContain(`texto: '${ENTRADA_PADRAO.texto}'`);
+    expect(js).not.toMatch(/Páprica|Cúrcuma|Do nosso pote/);
   });
   it('limpa o que vem errado', () => {
     const e = entradaDe({ frase: 9, escuro: 'azul', capitulos: [{ nome: '', tom: '#123' }, 'x', { nome: 'Canela', combina: ['a', 2, ' b '] }], fotos: ['f1', 3] })!;
     expect(e.frase).toBe(ENTRADA_PADRAO.frase);
     expect(e.escuro).toBe('#2B1D17');
     expect(e.capitulos).toHaveLength(2);
-    expect(e.capitulos[0].nome).toBe('Tempero');
+    expect(e.capitulos[0].nome).toBe('Capítulo');
     expect(e.capitulos[1].combina).toEqual(['a', 'b']);
     expect(e.fotos).toEqual(['f1']);
   });

@@ -503,8 +503,8 @@
   function corDe(it) { return it.c || tomPara(it); }
   // ---------- peças ----------
   function foto(it, cls, grande) {
+    if (REST) return it.f ? fotoR(it.f, it.n, cls) : iniR(it.n, cls);
     if (it.f) return h('img', { class: cls, src: it.f, alt: '', loading: 'lazy' });
-    if (REST) return iniR(it.n, cls);
     return h('img', { class: cls + ' monte', src: poteURL(corDe(it), grande ? 480 : 200, null, tipoDe(it.n, it.cat)), alt: '' });
   }
   /** Bolinha da lista: a foto redonda ou a cor do tempero. */
@@ -536,7 +536,7 @@
       tem[b.t] = 1;
       nav.appendChild(botaoLink(ICONES[b.t] ? b.t : 'site', b.r, b.u));
     });
-    if (!tem.whatsapp && lj.whatsapp) nav.insertBefore(botaoLink('whatsapp', 'WhatsApp', L.urlWhatsapp(lj.whatsapp, 'Olá, ' + lj.nome + '! Vim pelo catálogo.')), nav.firstChild);
+    if (!tem.whatsapp && lj.whatsapp) nav.insertBefore(botaoLink('whatsapp', 'WhatsApp', L.urlWhatsapp(lj.whatsapp, L.comLoja('Olá, {loja}! Vim pelo catálogo.', lj.nome))), nav.firstChild);
     if (!tem.instagram && lj.instagram) nav.appendChild(botaoLink('instagram', 'Instagram', lj.instagram));
     if (!tem.maps && lj.endereco) nav.appendChild(botaoLink('maps', 'Como chegar', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lj.endereco)));
     return nav.childNodes.length ? nav : null;
@@ -552,7 +552,8 @@
   function logoEl(cls) {
     var lj = dados.loja;
     var ini = h('span', { class: cls + ' logo-ini', 'aria-hidden': 'true', text: (lj.nome || 'L').trim().charAt(0).toUpperCase() });
-    var img = h('img', { class: cls, src: lj.logo || '../logo.jpg', alt: 'Logomarca de ' + lj.nome });
+    // sem logo da loja: o selo do Orbitei preenche o círculo inteiro (sem pontas aparecendo)
+    var img = h('img', { class: cls + (lj.logo ? '' : ' logo-padrao'), src: lj.logo || '../logo.jpg', alt: lj.logo ? 'Logomarca de ' + lj.nome : '' });
     img.addEventListener('error', function () { if (img.parentNode) img.parentNode.replaceChild(ini, img); });
     return img;
   }
@@ -562,8 +563,8 @@
     var topoLoja = h('header', { class: 'topo-loja' },
       h('a', { class: 'topo-logo', href: '#/loja', 'aria-label': 'Sobre a ' + lj.nome }, logoEl('logo-mini')),
       h('div', { class: 'topo-tx' }, h('h1', { text: lj.nome }), st ? h('p', { class: 'topo-st' + (st.aberto ? ' aberto' : '') }, h('i'), st.texto) : lj.slogan ? h('p', { class: 'topo-st', text: lj.slogan }) : null),
-      lj.whatsapp ? h('a', { class: 'topo-wa', href: L.urlWhatsapp(lj.whatsapp, 'Olá, ' + lj.nome + '! Vim pelo catálogo.'), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Falar no WhatsApp' }, icone('whatsapp', 22)) : null);
-    var busca = h('input', { class: 'busca', type: 'search', placeholder: 'Buscar tempero, chá, kit…', value: ui.busca, id: 'busca', autocomplete: 'off', enterkeyhint: 'search' });
+      lj.whatsapp ? h('a', { class: 'topo-wa', href: L.urlWhatsapp(lj.whatsapp, L.comLoja('Olá, {loja}! Vim pelo catálogo.', lj.nome)), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Falar no WhatsApp' }, icone('whatsapp', 22)) : null);
+    var busca = h('input', { class: 'busca', type: 'search', placeholder: 'Buscar no catálogo', value: ui.busca, id: 'busca', autocomplete: 'off', enterkeyhint: 'search' });
     busca.addEventListener('input', function () { ui.busca = busca.value; desenharConteudo(); });
     return h('div', { class: 'wrap' }, topoLoja,
       h('div', { class: 'busca-caixa' }, icone('busca', 18), h('label', { class: 'sr', for: 'busca', text: 'Buscar produto' }), busca),
@@ -682,6 +683,17 @@
     [/argila|cosmet|beleza|banho|sabonete/, '<path d="M8 4h8M9 4v3c-3 1.5-4 4-4 7 0 4 3 6 7 6s7-2 7-6c0-3-1-5.5-4-7V4M6.5 13c3.5 1.2 7.5 1.2 11 0"/>'],
     [/\bmel\b|doce|chocolate/, '<path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/>'],
     [/tempero|especiaria|condimento|pimenta|sal\b|molho/, '<path d="M5 19C5 10 11 5 20 4c0 9-5 15-15 15zM5 19l9-9"/>'],
+    // lojas de comida pronta e outros ramos: cada tipo com o seu ícone (nada de sacola repetida)
+    [/hamburg|burguer|burger|lanche|sanduiche|smash/, '<path d="M4 11a8 6 0 0116 0zM3.5 14h17M5 17h14a1 1 0 01-1 2H6a1 1 0 01-1-2z"/>'],
+    [/combo|promoc|kit/, '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 8V6a2 2 0 012-2h4a2 2 0 012 2v2M3 13h18"/>'],
+    [/acompanha|batata|porc|frita/, '<path d="M6 10h12l-1.5 10h-9zM8 10l-1-6M11 10V3M14 10l1-6M17 10l1.5-4"/>'],
+    [/bebida|refri|suco|agua|cerveja|drink|cafe/, '<path d="M7 4h10l-1.5 16h-7zM6.5 9h11M14 4l2-2"/>'],
+    [/adiciona|extra|opcoe|opcao|complemento/, '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/>'],
+    [/pizza/, '<path d="M12 21L3.5 6a14 14 0 0117 0zM9 9h.01M14 11h.01M11 14h.01"/>'],
+    [/sobremesa|sorvete|acai|aca/, '<path d="M8 11a4 4 0 118 0M7 11h10l-5 10zM12 3v2"/>'],
+    [/salgad|pastel|esfiha|coxinha|padaria|pao|paes|bolo/, '<path d="M4 14c0-5 4-8 8-8s8 3 8 8v2H4zM8 10l1 3M12 9v4M16 10l-1 3"/>'],
+    [/carne|frango|churras|espeto|peixe/, '<path d="M14 4c4 0 6 3 6 6 0 5-6 10-11 10-3 0-5-2-5-5 0-6 5-11 10-11zM9 15h.01"/>'],
+    [/fruta|verdura|legume|horti|salada|natural/, '<path d="M12 7c-4 0-7 3-7 7s3 7 7 7 7-3 7-7-3-7-7-7zM12 7c0-2 1-4 3-4"/>'],
   ];
   function iconeCat(nome) {
     var n = semAcento(nome), p = '<path d="M5 9h14l-1.5 11h-11zM9 9V7a3 3 0 016 0v2"/>';
@@ -895,7 +907,7 @@
       if (b.t === 'whatsapp') primeiro = false;
     });
     if (!tem.cardapio) nav.insertBefore(bt('cardapio', 'Ver catálogo e pedir', '#/', 'cv-p'), nav.firstChild);
-    if (!tem.whatsapp && lj.whatsapp) nav.appendChild(bt('whatsapp', 'WhatsApp', L.urlWhatsapp(lj.whatsapp, 'Olá, ' + lj.nome + '! Vim pelo cartão da loja.'), 'cv-d'));
+    if (!tem.whatsapp && lj.whatsapp) nav.appendChild(bt('whatsapp', 'WhatsApp', L.urlWhatsapp(lj.whatsapp, L.comLoja('Olá, {loja}! Vim pelo cartão da loja.', lj.nome)), 'cv-d'));
     if (!tem.instagram && lj.instagram) nav.appendChild(bt('instagram', 'Instagram', lj.instagram, 'cv-o'));
     if (!tem.maps && lj.endereco) nav.appendChild(bt('maps', 'Como chegar', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lj.endereco), 'cv-o'));
     return h('div', { class: 'wrap cv' },
@@ -921,7 +933,7 @@
       bolas,
       h('p', { class: 'fid-regra' }, 'A cada ', h('b', { text: f.n + ' compras' }), f.m > 0 ? ' a partir de ' + L.brl(f.m) : '', ', você ganha ', h('b', { text: f.p }), '.'),
       h('p', { class: 'dica-bloco', text: 'As compras são marcadas pela loja no seu nome. Para saber quantas você já tem, é só perguntar.' }),
-      lj.whatsapp ? h('a', { class: 'b', href: L.urlWhatsapp(lj.whatsapp, 'Olá, ' + lj.nome + '! Quantas compras eu já tenho no cartão fidelidade?'), target: '_blank', rel: 'noopener noreferrer' }, icone('whatsapp'), 'Perguntar no WhatsApp') : null)));
+      lj.whatsapp ? h('a', { class: 'b', href: L.urlWhatsapp(lj.whatsapp, L.comLoja('Olá, {loja}! Quantas compras eu já tenho no cartão fidelidade?', lj.nome)), target: '_blank', rel: 'noopener noreferrer' }, icone('whatsapp'), 'Perguntar no WhatsApp') : null)));
     return raiz;
   }
 
@@ -1268,7 +1280,8 @@
   }
 
   // banco da loja que está no link (null: o pedido segue só pelo WhatsApp)
-  var NUVEM_LOJA = L.nuvemDaLoja(window.ORBITEI, L.lojaDoLink(location.search));
+  var LOJA = L.lojaDoLink(location.search);
+  var NUVEM_LOJA = L.nuvemDaLoja(window.ORBITEI, LOJA);
   function finalizar() {
     var its = itensDoPedido();
     ui.tentou = true;
@@ -1410,12 +1423,21 @@
     html.setAttribute('data-tema', t.escuro ? 'escuro' : 'claro');
     Object.keys(t.v).forEach(function (k) { html.style.setProperty(k, t.v[k]); });
     Object.keys(VARS_R).forEach(function (k) { html.style.setProperty(k, t.v[VARS_R[k]]); });
-    html.style.setProperty('--serif', "'Kanit', system-ui, sans-serif");
+    // letra: "clássica" ou "simples" quando a loja escolhe; a padrão (slab) no restaurante é a Kanit do modo
+    html.style.setProperty('--serif', lj.letra && lj.letra !== 'slab' && LETRAS[lj.letra] ? LETRAS[lj.letra] : "'Kanit', system-ui, sans-serif");
     html.style.setProperty('--sans', "'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif");
     html.style.colorScheme = t.escuro ? 'dark' : 'light';
   }
   /** Quadrado com a inicial (produto sem foto): nada de desenho de tempero num lanche. */
   function iniR(nome, cls) { return h('span', { class: (cls || '') + ' r-ini', 'aria-hidden': 'true', text: String(nome || '?').trim().charAt(0).toUpperCase() }); }
+  /** Foto com a inicial por baixo: enquanto carrega (ou se falhar) aparece a letra, nunca um quadrado vazio. */
+  function fotoR(src, nome, cls, lazy) {
+    var bloco = iniR(nome, (cls || '') + ' r-ft');
+    var img = h('img', { src: src, alt: '', loading: lazy === false ? null : 'lazy' });
+    img.addEventListener('error', function () { if (img.parentNode) img.parentNode.removeChild(img); });
+    bloco.appendChild(img);
+    return bloco;
+  }
   function descR(it) { return String(it.ig || it.u || '').trim(); }
   function precoR(it) { return porUn(it) ? L.brl(it.pu) : por100(it.pk) + ' / 100 g'; }
 
@@ -1487,7 +1509,7 @@
       var href = '#/p/' + encodeURIComponent(it.chave), d = descR(it);
       return h('article', { class: 'r-card' + (carrinho[it.chave] ? ' no-pedido' : '') },
         h('a', { class: 'r-card-link', href: href },
-          it.f ? h('img', { class: 'r-card-foto', src: it.f, alt: '', loading: 'lazy' }) : iniR(it.n, 'r-card-foto'),
+          it.f ? fotoR(it.f, it.n, 'r-card-foto') : iniR(it.n, 'r-card-foto'),
           it.s ? h('em', { class: 'r-selo', text: it.s }) : null,
           h('strong', { class: 'r-card-nome', text: it.n })),
         d ? h('p', { class: 'r-card-desc', text: d }) : null,
@@ -1500,7 +1522,7 @@
     return trocavel(function (refazer) {
       var href = '#/p/' + encodeURIComponent(it.chave), d = descR(it);
       return h('article', { class: 'r-linha' + (carrinho[it.chave] ? ' no-pedido' : '') },
-        h('a', { class: 'r-linha-foto', href: href, tabindex: '-1', 'aria-hidden': 'true' }, it.f ? h('img', { src: it.f, alt: '', loading: 'lazy' }) : iniR(it.n)),
+        h('a', { class: 'r-linha-foto', href: href, tabindex: '-1', 'aria-hidden': 'true' }, it.f ? fotoR(it.f, it.n) : iniR(it.n)),
         h('div', { class: 'r-linha-meio' },
           h('a', { class: 'r-card-nome', href: href, text: it.n }),
           d ? h('p', { class: 'r-card-desc', text: d }) : null,
@@ -1517,7 +1539,7 @@
           h('button', { type: 'button', 'aria-label': 'Mais um ' + kt.n, onclick: function () { carrinho[kt.chave] = q + 1; guardar(); refazer('mais'); } }, icone('mais', 20)))
         : h('button', { class: 'r-mais', type: 'button', 'aria-label': 'Adicionar ' + kt.n + ', ' + L.brl(kt.p), onclick: function () { addKit(kt); refazer('mais'); } }, icone('mais', 22));
       return h('article', { class: 'r-linha' + (q ? ' no-pedido' : '') },
-        h('span', { class: 'r-linha-foto' }, kt.f ? h('img', { src: kt.f, alt: '' }) : iniR(kt.n)),
+        h('span', { class: 'r-linha-foto' }, kt.f ? fotoR(kt.f, kt.n) : iniR(kt.n)),
         h('div', { class: 'r-linha-meio' }, h('strong', { class: 'r-card-nome', text: kt.n }), h('p', { class: 'r-card-desc', text: kt.d || descKit(kt) }),
           h('span', { class: 'r-preco' }, kt.s ? h('s', { text: L.brl(kt.s) }) : null, L.brl(kt.p))),
         bt);
@@ -1584,7 +1606,11 @@
     var hero = heroR(); if (hero) main.appendChild(hero);
     var nav = h('nav', { class: 'r-cats', 'aria-label': 'Categorias', id: 'categorias' });
     var botoes = {};
-    function marcar(id) { Object.keys(botoes).forEach(function (k) { botoes[k].classList.toggle('on', k === id); if (k === id) botoes[k].setAttribute('aria-current', 'true'); else botoes[k].removeAttribute('aria-current'); }); }
+    function marcar(id) {
+      ui.secR = id;
+      Object.keys(botoes).forEach(function (k) { botoes[k].classList.toggle('on', k === id); if (k === id) botoes[k].setAttribute('aria-current', 'true'); else botoes[k].removeAttribute('aria-current'); });
+      marcarTopoR(id);
+    }
     secs.forEach(function (sc, i) {
       var com = sc.its.filter(function (x) { return x.f; })[0];
       var b = h('button', { class: 'r-cat' + (i === 0 ? ' on' : ''), type: 'button', onclick: function () {
@@ -1608,6 +1634,40 @@
     if (manter) window.scrollTo(0, y);
   }
 
+  // ---------- restaurante no computador: barra fixa no topo (categorias à esquerda, pedido à direita) ----------
+  function marcarTopoR(id) {
+    document.querySelectorAll('.r-tb-cat').forEach(function (b) {
+      var on = b.getAttribute('data-sec') === id;
+      b.classList.toggle('on', on);
+      if (on) { b.setAttribute('aria-current', 'true'); var pai = b.parentNode; if (pai && (b.offsetLeft < pai.scrollLeft || b.offsetLeft + b.offsetWidth > pai.scrollLeft + pai.clientWidth)) pai.scrollTo({ left: b.offsetLeft - 16 }); }
+      else b.removeAttribute('aria-current');
+    });
+  }
+  function barraTopoR(tl, its) {
+    var lj = dados.loja;
+    function irSecao(id) {
+      function rola() { var o = document.getElementById(id); if (o) o.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
+      if (tl !== 'inicio' || ui.buscando || ui.busca) { ui.busca = ''; ui.buscando = false; if (tl !== 'inicio') ir(''); else { desenharConteudo(); desenharBarra(); } setTimeout(rola, 80); } else rola();
+    }
+    var secs = secoesR(), atual = ui.secR || (secs[0] && secs[0].id);
+    var cats = h('div', { class: 'r-tb-cats' });
+    secs.forEach(function (sc) {
+      cats.appendChild(h('button', { class: 'r-tb-cat' + (tl === 'inicio' && sc.id === atual ? ' on' : ''), type: 'button', 'data-sec': sc.id, onclick: function () { irSecao(sc.id); } }, sc.nome));
+    });
+    function bt(rotulo, ic, ativo, acao) {
+      return h('button', { class: 'r-tb-ic' + (ativo ? ' on' : ''), type: 'button', 'aria-label': rotulo, title: rotulo, 'aria-current': ativo ? 'page' : null, onclick: acao }, icone(ic, 22));
+    }
+    var pedido = h('button', { class: 'r-tb-pedido', type: 'button', 'aria-label': its.length ? 'Ver pedido: ' + its.length + ' itens, ' + L.brl(L.subtotal(its)) : 'Pedido vazio', onclick: function () { ir('pedido'); } },
+      icone('cesta', 20), h('span', { text: its.length ? 'Pedido · ' + L.brl(L.subtotal(its)) : 'Pedido' }), its.length ? h('b', { text: String(its.length) }) : null);
+    return h('div', { class: 'r-tb' }, h('div', { class: 'r-tb-in' },
+      rolavel(cats),
+      h('div', { class: 'r-tb-dir' },
+        bt('Buscar no cardápio', 'busca', tl === 'inicio' && ui.buscando, abrirBusca),
+        lj.fid ? bt('Cartão fidelidade', 'cartao', tl === 'fidelidade', function () { ir('fidelidade'); }) : null,
+        bt('Horários, contatos e como chegar', 'maps', tl === 'loja', function () { ir('loja'); }),
+        pedido)));
+  }
+
   // ---------- barra do pedido ----------
   function desenharBarra() {
     var velha = document.getElementById('barra'); if (velha) velha.remove();
@@ -1626,8 +1686,8 @@
       icone('cesta', 26), its.length ? h('b', { class: 'nav-qtd', text: String(its.length) }) : null);
     var quarto = lj.fid
       ? item('Cartão', 'cartao', tl === 'fidelidade', function () { ir('fidelidade'); })
-      : lj.whatsapp ? h('a', { class: 'nav-it', href: L.urlWhatsapp(lj.whatsapp, 'Olá, ' + lj.nome + '! Vim pelo catálogo.'), target: '_blank', rel: 'noopener noreferrer' }, icone('whatsapp', 22), h('span', { text: 'Contato' })) : h('span');
-    app.appendChild(h('nav', { class: 'nav', id: 'barra', 'aria-label': 'Navegação' }, h('div', { class: 'nav-in' },
+      : lj.whatsapp ? h('a', { class: 'nav-it', href: L.urlWhatsapp(lj.whatsapp, L.comLoja('Olá, {loja}! Vim pelo catálogo.', lj.nome)), target: '_blank', rel: 'noopener noreferrer' }, icone('whatsapp', 22), h('span', { text: 'Contato' })) : h('span');
+    app.appendChild(h('nav', { class: 'nav', id: 'barra', 'aria-label': 'Navegação' }, REST ? barraTopoR(tl, its) : null, h('div', { class: 'nav-in' },
       item('Início', 'casa', tl === 'inicio', function () { if (tl === 'inicio') window.scrollTo({ top: 0, behavior: 'smooth' }); else ir(''); }),
       REST ? item('Busca', 'busca', tl === 'inicio' && ui.buscando, abrirBusca) : item('Catálogo', 'grade', tl === 'categoria', irCategorias),
       h('div', { class: 'nav-meio' }, carrinhoBt, h('small', { text: its.length ? L.brl(L.subtotal(its)) : 'Pedido' })),
@@ -1680,8 +1740,32 @@
   }, true);
 
   function indisponivel(msg) {
+    document.documentElement.classList.remove('site-aviso-pg');
     app.textContent = '';
     app.appendChild(h('div', { class: 'wrap' }, h('p', { class: 'vazio', text: msg })));
+  }
+
+  /** Tela de aviso do site (loja não encontrada, sem conexão, sem produtos), nas cores do Orbitei. */
+  function aviso(titulo, texto, acao) {
+    document.documentElement.classList.remove('rest');
+    document.documentElement.classList.add('site-aviso-pg');
+    app.textContent = '';
+    app.appendChild(h('main', { class: 'site-aviso' }, h('h1', { text: titulo }), h('p', { text: texto }), acao || null));
+  }
+  function naoAchou() {
+    document.title = 'Loja não encontrada · Orbitei';
+    aviso('Loja não encontrada', 'Confira o link que você recebeu. Ele tem o formato orbitei.com.br/nomedaloja.',
+      h('a', { class: 'site-aviso-bt', href: '../inicio/' }, 'Conhecer o Orbitei'));
+  }
+  function semConexao(denovo) {
+    aviso('Não deu para abrir o catálogo', 'Confira a internet do aparelho e tente de novo.',
+      h('button', { class: 'site-aviso-bt', type: 'button', onclick: denovo }, 'Tentar de novo'));
+  }
+  function semProdutos(lj) {
+    var nome = String((lj && lj.nome) || 'A loja');
+    document.title = nome + ' · Orbitei';
+    var wa = lj && lj.whatsapp ? h('a', { class: 'site-aviso-bt', href: L.urlWhatsapp(lj.whatsapp, L.comLoja('Olá, {loja}! Vi o catálogo de vocês.', nome)), target: '_blank', rel: 'noopener noreferrer' }, 'Falar no WhatsApp') : null;
+    aviso(nome, 'O catálogo ainda está sem produtos. Volte em breve' + (wa ? ' ou fale com a loja pelo WhatsApp.' : '.'), wa);
   }
 
   function validar(j) {
@@ -1715,6 +1799,7 @@
   function iniciar(j) {
     if (!validar(j)) return indisponivel('O catálogo não está disponível agora. Tente de novo em instantes.');
     dados = j;
+    document.documentElement.classList.remove('site-aviso-pg');
     if (!Array.isArray(dados.mixes)) dados.mixes = [];
     indexar();
     indexarKits();
@@ -1739,13 +1824,17 @@
     });
     if (window.parent !== window) window.parent.postMessage({ tipo: 'cardapio-pronto' }, location.origin);
   } else {
-    // 1º: o catálogo ao vivo, publicado pelo sistema na nuvem; 2º: o arquivo cardapio.json (publicação manual)
-    var json = function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); };
-    (NUVEM_LOJA ? fetch(NUVEM_LOJA.doc('publico/cardapio'), { cache: 'no-store' }) : Promise.reject(new Error('sem loja')))
-      .then(json)
-      .then(function (d) { return JSON.parse(d.fields.json.stringValue); })
-      .catch(function () { return fetch('./cardapio.json?t=' + Date.now(), { cache: 'no-store' }).then(json); })
-      .then(iniciar)
-      .catch(function () { indisponivel('O catálogo ainda não foi publicado. Volte em instantes.'); });
+    // o catálogo vem só da nuvem, da loja que está no link (nada de arquivo comum a todas as lojas)
+    var carregar = function () {
+      indisponivel('Abrindo o catálogo…');
+      L.lerPublico(window.ORBITEI, LOJA, 'cardapio').then(function (r) {
+        var sit = L.situacaoCatalogo(LOJA, r.status, r.dados);
+        if (sit === 'sem-loja') return naoAchou();
+        if (sit === 'erro') return semConexao(carregar);
+        if (sit === 'vazio') return semProdutos(r.dados.loja);
+        iniciar(r.dados);
+      });
+    };
+    carregar();
   }
 })();

@@ -126,13 +126,52 @@
   }
 
   /**
+   * Põe o nome da loja no texto ({loja}). Nome que já termina em pontuação não ganha outra:
+   * "Olá, {loja}!" com "Empório Dona Zica!" vira "Olá, Empório Dona Zica!" (nunca "!!").
+   */
+  function comLoja(modelo, loja) {
+    var nome = String(loja || '').trim();
+    var fim = /[!?.…]$/.test(nome);
+    return String(modelo || '').replace(/\{loja\}([!.]?)/g, function (_, p) { return nome + (fim ? '' : p); });
+  }
+
+  /**
+   * Situação do catálogo publicado, para a tela saber o que mostrar.
+   * loja: id vindo do link ('' se não veio). status: código HTTP da leitura (0 = sem internet/erro de rede).
+   * dados: o catálogo já lido (ou null).
+   * Devolve 'sem-loja' (sem loja no link, loja inexistente ou não publicada), 'erro' (tentar de novo),
+   * 'vazio' (publicado sem nenhum produto) ou 'ok'.
+   */
+  function situacaoCatalogo(loja, status, dados) {
+    if (!loja) return 'sem-loja';
+    if (status === 404 || status === 403 || status === -1) return 'sem-loja';
+    if (status !== 200) return 'erro';
+    if (!dados || dados.v !== 1 || !dados.loja || typeof dados.loja.nome !== 'string' || !Array.isArray(dados.categorias)) return 'erro';
+    var temItem = dados.categorias.some(function (c) { return c && Array.isArray(c.itens) && c.itens.length; });
+    var temKit = Array.isArray(dados.kits) && dados.kits.length;
+    return temItem || temKit ? 'ok' : 'vazio';
+  }
+
+  /** Lê um documento público da loja (cardapio ou entrada). Resolve { status, dados }; nunca rejeita. -1 = site sem banco. */
+  function lerPublico(cfg, loja, doc) {
+    var nuvem = nuvemDaLoja(cfg, loja);
+    if (!nuvem) return Promise.resolve({ status: loja ? -1 : 0, dados: null });
+    return fetch(nuvem.doc('publico/' + doc), { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) return { status: r.status, dados: null };
+        return r.json().then(function (d) { return { status: 200, dados: JSON.parse(d.fields.json.stringValue) }; });
+      })
+      .catch(function () { return { status: 0, dados: null }; });
+  }
+
+  /**
    * Mensagem do pedido para o WhatsApp: abertura, um item por linha (nome inteiro, peso e valor),
    * totais, dados do cliente com ícones e fechamento.
    * dados: { loja, abertura, fechamento, itens: [{ n, g, total }], nome, telefone?, endereco, obs, origem,
    *          modo?: 'entrega' | 'retirada', taxa?: centavos (0 = a combinar), pagamento?: 'pix' | 'cartao' | 'dinheiro', troco? }
    */
   function montarMensagem(d) {
-    var abertura = String(d.abertura || '').replace(/\{loja\}/g, d.loja || '');
+    var abertura = comLoja(d.abertura, d.loja);
     var n = d.itens.length;
     var linhas = ['🛒 *Pedido · ' + n + (n === 1 ? ' item' : ' itens') + '*', ''];
     for (var i = 0; i < n; i++) {
@@ -183,7 +222,7 @@
    * dados: { itens: [{ i, n, g, total }], nome, telefone, endereco, obs, origem }
    */
   function pedidoNuvem(d) {
-    var itens = d.itens.slice(0, 80).map(function (it) {
+    var itens = d.itens.slice(0, 40).map(function (it) {
       var x = { n: String(it.n).slice(0, 120), g: Math.round(it.g), t: Math.round(it.total) };
       if (it.i) x.i = String(it.i).slice(0, 64);
       if (it.ud) x.u = String(it.ud).slice(0, 40);
@@ -368,6 +407,9 @@
     subtotal: subtotal,
     normalizarOrigem: normalizarOrigem,
     montarMensagem: montarMensagem,
+    comLoja: comLoja,
+    situacaoCatalogo: situacaoCatalogo,
+    lerPublico: lerPublico,
     urlWhatsapp: urlWhatsapp,
     pedidoNuvem: pedidoNuvem,
     lojaDoLink: lojaDoLink,

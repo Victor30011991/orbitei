@@ -276,3 +276,25 @@ describe('pedido por unidade no sistema', () => {
     expect(mel).toMatchObject({ unidade: 'frasco', conteudoQtd: 500, conteudoUnidade: 'ml', custo: 1500 });
   });
 });
+
+describe('mensagem padrão do WhatsApp: neutra', () => {
+  it('sem emoji no fechamento, sem "!!" com nome que termina em "!"', async () => {
+    const { VITRINE_PADRAO, vitrineDe } = await import('../src/core/vitrine');
+    const { defaultStore } = await import('../src/core/defaults');
+    expect(VITRINE_PADRAO.fechamento).not.toMatch(/\p{Extended_Pictographic}/u);
+    const antigo = vitrineDe({ ...defaultStore(), vitrine: { fechamento: 'Aguardo a confirmação dos itens e o valor da entrega para fechar o pedido. Obrigado! 🌿' } } as never);
+    expect(antigo.fechamento).toBe(VITRINE_PADRAO.fechamento);
+    expect(vitrineDe({ ...defaultStore(), vitrine: { fechamento: 'Valeu! 🍔' } } as never).fechamento).toBe('Valeu! 🍔');
+    const m: { exports: Record<string, unknown> } = { exports: {} };
+    new Function('module', readFileSync('public/cardapio/lib.js', 'utf8'))(m);
+    const Lb = m.exports as { montarMensagem: (d: object) => string };
+    const t = Lb.montarMensagem({ loja: 'Empório Dona Zica!', abertura: VITRINE_PADRAO.abertura, fechamento: VITRINE_PADRAO.fechamento, itens: [{ n: 'Arroz', g: 1000, total: 900 }], nome: 'Ana', endereco: 'Rua A', modo: 'retirada' });
+    expect(t.startsWith('Olá, Empório Dona Zica! Gostaria')).toBe(true);
+    expect(t).not.toContain('!!');
+    expect(t).not.toContain('🌿');
+  });
+  it('a busca do catálogo não fala de tempero', () => {
+    const js = readFileSync('public/cardapio/cardapio.js', 'utf8');
+    expect(js).not.toMatch(/Buscar tempero/);
+  });
+});
