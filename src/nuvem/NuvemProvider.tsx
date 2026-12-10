@@ -685,7 +685,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
         ) : (
           <>
             <p>Algumas alterações ainda não chegaram à nuvem{online ? '' : ', porque o aparelho está sem internet'}.</p>
-            <p className="muted">Se sair agora, elas se perdem. Por isso nada foi apagado desta tela: conecte à internet e tente sair de novo.</p>
+            <p className="muted">O melhor é conectar à internet e sair depois: assim nada se perde. Se sair agora, elas serão apagadas.</p>
           </>
         )}
       </Modal>

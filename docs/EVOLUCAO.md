@@ -23,6 +23,72 @@ Papéis, no modelo da Shopify e da Nuvemshop:
 
 ---
 
+## 10/12/2026 · Equipe de devs e de testes: 4 camadas e 3 rodadas de correção
+
+**Camadas novas (4 devs em paralelo)**
+- **Equipe da loja:** o dono convida pessoas por e-mail, troca o papel (gerente ou caixa) e remove. Quem não é dono só vê.
+- **Painel Ominis:** todas as lojas, com busca, filtro por plano, números, mudança de plano com confirmação e "Entrar na loja". Só aparece para a Ominis.
+- **Cardápio de restaurante:** visual do desenho aprovado, nos temas escuro e claro.
+  - Par de cores por loja, status aberto/fechado pelo horário e cartão de fidelidade (só a parte visual).
+  - No computador, barra fixa no topo.
+  - Escolha em Página da loja → Estilo do catálogo.
+- **Importar o JottaV:** traz 28 produtos, 7 adicionais e 12 combos.
+  - Os extras do restaurante ficam guardados para a Fase 2.
+  - Nenhuma senha ou chave entra.
+  - Só a Ominis vê essa opção.
+
+**Correções pedidas pelos testes (rodadas 1 a 3)**
+- **Links e cardápio público:**
+  - Link com duas partes não trava mais (antes o 404 entrava em laço).
+  - Loja inexistente mostra "Loja não encontrada" e nunca o cardápio de outra loja.
+  - Os links do sistema (`/admin`, `/ominis`…) são barrados.
+  - Textos neutros: nada de tempero da Temperei em loja nova; WhatsApp sem "!!" e sem emoji.
+- **Entrar e sair:**
+  - Tela Entrar fiel ao desenho, só com o Google.
+  - "Sair" limpa a tela. Sem internet, avisa e oferece "Sair mesmo assim", com confirmação.
+  - "Trocar loja / Cadastrar outra loja" sempre à mão.
+  - Renomear a loja.
+- **Papéis valem de verdade:**
+  - O caixa vende, cuida de pedidos e clientes, e só consulta os produtos, sem ver custo nem margem.
+  - Uma mudança recusada é desfeita com aviso claro, e **nenhuma venda se perde**.
+- **Regras do banco:**
+  - Por papel.
+  - Pedidos conferidos item a item (até 40), com data perto da hora do servidor.
+  - Loja pausada não recebe pedido.
+  - Link reaproveitado não herda os dados da loja antiga.
+- **Visual:**
+  - Cores da marca no painel e logo Orbitei no menu, com o nome da loja inteiro.
+  - Cabeçalho do celular numa linha.
+  - Loja sem logo mostra a inicial; seção sem fotos vira lista de texto.
+  - O empório ganhou a barra no topo.
+  - Preço provisório escondido na página inicial.
+
+**Notas da equipe de testes**
+| | Rodada 1 | Final |
+|---|---|---|
+| Funcionamento | 6 | 8,5 |
+| Sistema (beleza) | 6 | 8,5 |
+| Restaurante escuro / claro | 8 / 8 | 9 / 9 |
+| Empório | 6 | 8 |
+| Página inicial | 8,5 | 9 |
+| Tela Entrar | – | 9 |
+
+Veredito: **pronto para o JottaV** e **bonito o bastante para mostrar a um cliente**.
+
+**Testado:** 518 testes automáticos e testes no navegador em 390px e 1280px, com a nuvem de teste.
+
+**Falta / pendências baixas**
+- Publicar `firestore.rules` no Firebase de verdade e conferir as regras de vendas do caixa no site.
+- Conferir no site de verdade a tela depois de "Sair mesmo assim".
+- O total do pedido ainda não é conferido com os itens e não há limite de envios (precisa de servidor; veja o PLANO).
+- O caixa ainda consegue ler o custo direto no banco, mas não na tela (veja o PLANO).
+- Há dois nomes: o nome no Orbitei e o nome fantasia.
+- Decisões do Victor:
+  - entrar com o Google continua obrigatório?
+  - os títulos em CAIXA ALTA da página inicial ficam?
+
+---
+
 ## 09/12/2026 · Fase 1: equipe da loja
 
 - Página **Equipe** (menu Loja → Equipe): loja aberta (nome, link, plano, seu papel) e as pessoas com papel (dono, gerente, caixa).
