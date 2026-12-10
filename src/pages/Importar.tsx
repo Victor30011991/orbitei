@@ -18,6 +18,8 @@ import { notaDoArquivo } from '../import/notaArquivo';
 import { lancarNota } from './Lotes';
 import { formatBRL } from '../core/money';
 import ImportarJottaV from '../components/ImportarJottaV';
+import { useNuvem } from '../nuvem/NuvemProvider';
+import { ehOminis } from '../core/lojas';
 
 interface Loaded {
   nome: string;
@@ -56,6 +58,7 @@ export default function Importar() {
   const { toast, confirm } = useFeedback();
   const nav = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const ominis = ehOminis(useNuvem().email);
 
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -247,6 +250,41 @@ export default function Importar() {
     reiniciar();
   }
 
+  /** Desfazer tira os produtos da última importação: pede confirmação antes. */
+  async function desfazer(): Promise<boolean> {
+    const r = state.ultimaImportacao;
+    if (!r) return false;
+    const n = r.adicionados.length;
+    const ok = await confirm({
+      titulo: 'Desfazer a última importação?',
+      mensagem: (
+        <>
+          <p>
+            {n > 0 ? (
+              <>
+                Saem <strong>{n}</strong> produto{n === 1 ? '' : 's'} que entr{n === 1 ? 'ou' : 'aram'} nela.
+              </>
+            ) : (
+              <>A importação “{r.resumo}” será desfeita.</>
+            )}
+          </p>
+          {r.atualizados.length > 0 && (
+            <p>
+              <strong>{r.atualizados.length}</strong> produto{r.atualizados.length === 1 ? '' : 's'} atualizado{r.atualizados.length === 1 ? '' : 's'} volta{r.atualizados.length === 1 ? '' : 'm'} ao que era antes.
+            </p>
+          )}
+          <p className="muted">Os outros produtos ficam como estão.</p>
+        </>
+      ),
+      confirmar: 'Desfazer importação',
+      perigo: true,
+    });
+    if (!ok) return false;
+    act.desfazerImportacao();
+    toast('Importação desfeita.', 'info');
+    return true;
+  }
+
   async function modelo() {
     const { buildTemplate } = await import('../export/excel');
     downloadBlob(await buildTemplate(), 'modelo-lista-de-produtos.xlsx', XLSX_MIME);
@@ -269,7 +307,7 @@ export default function Importar() {
     <div className="page">
       <PageHeader
         titulo="Importar arquivo"
-        subtitulo="Alimente a lista com Excel, CSV ou TXT: o seu arquivo salvo aqui, uma lista de fornecedor ou uma planilha sua. Você confere tudo antes de entrar."
+        subtitulo="Traga seus produtos com Excel, CSV ou TXT: o seu arquivo salvo aqui, uma lista de fornecedor ou uma planilha sua. Você confere tudo antes de entrar."
         acoes={
           <Button variant="ghost" icon="download" onClick={modelo}>
             Baixar modelo de planilha
@@ -282,7 +320,7 @@ export default function Importar() {
           <div className="notice-row">
             <span>Importação concluída: {feito}. Nada foi excluído.</span>
             <span className="row-gap">
-              <Button variant="ghost" icon="undo" onClick={() => { act.desfazerImportacao(); setFeito(null); toast('Importação desfeita.', 'info'); }}>
+              <Button variant="ghost" icon="undo" onClick={async () => { if (await desfazer()) setFeito(null); }}>
                 Desfazer esta importação
               </Button>
               <Button variant="secondary" onClick={() => nav('/produtos')}>
@@ -296,7 +334,7 @@ export default function Importar() {
         <Notice tone="info">
           <div className="notice-row">
             <span>Última importação: {state.ultimaImportacao.resumo}.</span>
-            <Button variant="ghost" icon="undo" onClick={() => { act.desfazerImportacao(); toast('Importação desfeita.', 'info'); }}>
+            <Button variant="ghost" icon="undo" onClick={() => void desfazer()}>
               Desfazer última importação
             </Button>
           </div>
@@ -327,7 +365,7 @@ export default function Importar() {
 
       {erro && <Notice tone="bad">{erro}</Notice>}
 
-      {!arq && <ImportarJottaV />}
+      {!arq && ominis && <ImportarJottaV />}
 
       {arq && (
         <>

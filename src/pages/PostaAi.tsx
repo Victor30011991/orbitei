@@ -517,13 +517,13 @@ export default function PostaAi() {
 
           <fieldset className="pa-pedido">
             <legend>O que você vai postar?</legend>
-            <Field label="Conte em poucas palavras" hint="Ex.: frango assado com a nossa páprica · chegou cúrcuma · embalando canela · kit de presente">
+            <Field label="Conte em poucas palavras" hint="Ex.: chegou novidade · promoção do fim de semana · bastidores da loja · kit de presente">
               {(id) => (
                 <textarea
                   id={id}
                   rows={2}
                   value={pedido}
-                  placeholder="Ex.: frango assado com a nossa páprica defumada"
+                  placeholder="Ex.: chegou o produto mais pedido da semana"
                   onChange={(e) => setPedido(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {

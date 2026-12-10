@@ -5,15 +5,21 @@ import { Button, Empty, Indicadores, Notice, PageHeader } from '../ui/ui';
 import { Icon } from '../ui/icons';
 import { useNuvem } from '../nuvem/NuvemProvider';
 import { ehOminis, type Acesso } from '../core/lojas';
-import { comPlano, contarPlanos, dataBR, filtrarLojas, linkCatalogo, nomePlano, PLANOS, tamanhoEquipe, type FiltroPlano, type Plano } from '../core/ominis';
+import { comPlano, contarPlanos, filtrarLojas, linkCatalogo, nomePlano, PLANOS, tamanhoEquipe, type FiltroPlano, type Plano } from '../core/ominis';
 
 const SITE = 'orbitei.com.br/';
+
+/** Data de criação no dia do aparelho (o ISO vem em UTC: 21h de 09/12 em Brasília já é 10/12 em UTC). */
+function dataLocal(iso: string): string {
+  const d = new Date(iso ?? '');
+  return iso && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+}
 
 /** Painel da Ominis: todas as lojas do Orbitei, com plano e atalhos. Só a equipe Ominis vê. */
 export default function Ominis() {
   useDocumentTitle('Ominis');
   const { email, fase, servico, loja: aberta, abrirLoja } = useNuvem();
-  const { toast } = useFeedback();
+  const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
   const [lojas, setLojas] = useState<Acesso[] | null>(null);
   const [erro, setErro] = useState('');
@@ -41,6 +47,19 @@ export default function Ominis() {
 
   async function mudar(l: Acesso, novo: Plano) {
     if (!servico || novo === l.plano) return;
+    const pausar = novo === 'pausado';
+    const ok = await confirm({
+      titulo: pausar ? `Pausar ${l.nome}?` : `Mudar o plano de ${l.nome}?`,
+      mensagem: (
+        <p>
+          {l.nome} ({SITE + l.id}) passa de <strong>{nomePlano(l.plano)}</strong> para <strong>{nomePlano(novo)}</strong>.
+          {pausar ? ' A loja fica pausada até alguém da Ominis mudar o plano de novo.' : ''}
+        </p>
+      ),
+      confirmar: pausar ? `Pausar ${l.nome}` : `Mudar para ${nomePlano(novo)}`,
+      perigo: pausar,
+    });
+    if (!ok) return;
     setMudando(l.id);
     try {
       await servico.mudarPlano(l.id, novo);
@@ -113,12 +132,13 @@ export default function Ominis() {
             {visiveis.map((l) => {
               const tom = PLANOS.find((p) => p.id === l.plano)?.tom ?? 'neutral';
               const n = tamanhoEquipe(l);
+              const aqui = aberta?.id === l.id && fase === 'conectado';
               return (
                 <li key={l.id} className="omi-loja">
                   <div className="omi-nome">
                     <strong>{l.nome}</strong>
                     <span className="muted small">{SITE + l.id}</span>
-                    {aberta?.id === l.id && <span className="chip chip-accent">Aberta agora</span>}
+                    {aqui && <span className="chip chip-marca">Você está nesta loja</span>}
                   </div>
                   <dl className="omi-dados small">
                     <div>
@@ -131,12 +151,12 @@ export default function Ominis() {
                     </div>
                     <div>
                       <dt>Criada em</dt>
-                      <dd>{dataBR(l.criado) || '—'}</dd>
+                      <dd>{dataLocal(l.criado) || '—'}</dd>
                     </div>
                   </dl>
                   <label className="omi-plano">
                     <span className="lbl small">Plano<span className="sr-only"> de {l.nome}</span></span>
-                    <select className={`omi-plano-${tom}`} value={l.plano} disabled={mudando === l.id} onChange={(e) => mudar(l, e.target.value as Plano)}>
+                    <select className={`omi-plano-sel omi-plano-${tom}`} value={l.plano} disabled={mudando === l.id} onChange={(e) => mudar(l, e.target.value as Plano)}>
                       {PLANOS.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.nome}
@@ -146,11 +166,17 @@ export default function Ominis() {
                   </label>
                   <div className="omi-acoes">
                     <a className="btn btn-secondary" href={linkCatalogo(window.location.href, l.id)} target="_blank" rel="noopener noreferrer">
-                      <Icon name="menu" /> Abrir catálogo
+                      <Icon name="externo" /> Abrir catálogo<span className="sr-only"> (abre em outra aba)</span>
                     </a>
-                    <Button icon="store" onClick={() => entrar(l)} disabled={aberta?.id === l.id && fase === 'conectado'}>
-                      Entrar na loja
-                    </Button>
+                    {aqui ? (
+                      <Button variant="secondary" icon="home" onClick={() => navigate('/')}>
+                        Ir para o início
+                      </Button>
+                    ) : (
+                      <Button icon="store" onClick={() => entrar(l)}>
+                        Entrar na loja
+                      </Button>
+                    )}
                   </div>
                 </li>
               );

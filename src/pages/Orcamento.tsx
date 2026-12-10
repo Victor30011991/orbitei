@@ -318,7 +318,7 @@ export default function Orcamento() {
     nav('/vendas');
   }
   async function excluir(o: OrcamentoSalvo) {
-    const ok = await confirm({ titulo: `Excluir o orçamento nº ${o.numero}?`, mensagem: <p>Ele sai da lista dos dois aparelhos.</p>, confirmar: 'Excluir orçamento', perigo: true });
+    const ok = await confirm({ titulo: `Excluir o orçamento nº ${o.numero}?`, mensagem: <p>Ele sai da lista em todos os aparelhos.</p>, confirmar: 'Excluir orçamento', perigo: true });
     if (!ok) return;
     act.config((c) => ({ ...c, orcamentos: (c.orcamentos ?? []).filter((x) => x.id !== o.id) }));
     if (r.id === o.id) novo();
