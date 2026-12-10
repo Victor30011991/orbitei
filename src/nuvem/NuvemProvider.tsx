@@ -39,6 +39,8 @@ interface NuvemCtx {
   lojas: Acesso[];
   /** abre a lista de lojas para trocar de loja */
   trocarLoja: () => void;
+  /** abre outra loja direto (painel da Ominis) */
+  abrirLoja: (a: Acesso) => void;
   entrar: () => void;
   sair: () => void;
   tentarDeNovo: () => void;
@@ -379,6 +381,15 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
     if (svc.current && emailRef.current) carregarLojas(svc.current, emailRef.current).catch(falhar);
   }, [enviar, carregarLojas, falhar]);
 
+  /** Painel da Ominis: manda o que falta e abre a loja escolhida. */
+  const abrirLoja = useCallback(
+    (a: Acesso) => {
+      if (faseRef.current === 'conectado') enviar();
+      abrir(a);
+    },
+    [enviar, abrir],
+  );
+
   /** Cadastra a loja e já entra nela. Devolve o motivo quando não deu. */
   const cadastrar = useCallback(
     async (nome: string, link: string): Promise<string> => {
@@ -433,8 +444,8 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   };
 
   const value = useMemo<NuvemCtx>(
-    () => ({ fase, email, online, enviando: pendentes > 0, erro, servico, loja, lojas, trocarLoja, entrar, sair, tentarDeNovo, recarregarLojas }),
-    [fase, email, online, pendentes, erro, servico, loja, lojas, trocarLoja, entrar, sair, tentarDeNovo, recarregarLojas],
+    () => ({ fase, email, online, enviando: pendentes > 0, erro, servico, loja, lojas, trocarLoja, abrirLoja, entrar, sair, tentarDeNovo, recarregarLojas }),
+    [fase, email, online, pendentes, erro, servico, loja, lojas, trocarLoja, abrirLoja, entrar, sair, tentarDeNovo, recarregarLojas],
   );
 
   const nuvemTem = base.current.produtos.size;

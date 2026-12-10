@@ -218,3 +218,8 @@ export async function lerAcesso(loja: string): Promise<Acesso | null> {
 export async function salvarEquipe(loja: string, equipe: string[], papeis: Acesso['papeis']): Promise<void> {
   await updateDoc(doc(db, 'acessos', loja), { equipe, papeis });
 }
+
+/** Ominis: muda o plano de uma loja (as regras só deixam a Ominis mexer no plano). */
+export async function mudarPlano(loja: string, plano: Acesso['plano']): Promise<void> {
+  await updateDoc(doc(db, 'acessos', loja), { plano });
+}

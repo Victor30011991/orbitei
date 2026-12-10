@@ -8,6 +8,7 @@ import { NuvemBox } from '../nuvem/NuvemBox';
 import { useNuvem } from '../nuvem/NuvemProvider';
 import { usePedidos } from '../nuvem/PedidosProvider';
 import { saldo } from '../core/contas';
+import { ehOminis } from '../core/lojas';
 import { diaLocal } from '../core/vendas';
 
 interface ItemNav {
@@ -86,7 +87,9 @@ export default function Layout() {
     return () => window.removeEventListener('keydown', esc);
   }, [menu]);
   const total = state.lista.produtos.length;
-  const naNuvem = useNuvem().fase === 'conectado';
+  const nuvem = useNuvem();
+  const naNuvem = nuvem.fase === 'conectado';
+  const ominis = ehOminis(nuvem.email);
   const { novos } = usePedidos();
   const hoje = diaLocal(new Date());
   const vencidas = (state.config.contas ?? []).filter((c) => c.tipo === 'pagar' && saldo(c) > 0 && c.vencimento <= hoje).length;
@@ -127,6 +130,15 @@ export default function Layout() {
               ))}
             </div>
           ))}
+          {ominis && (
+            <div className="nav-grupo">
+              <span className="nav-titulo">Ominis</span>
+              <NavLink to="/ominis" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <Icon name="columns" />
+                <span>Ominis</span>
+              </NavLink>
+            </div>
+          )}
         </nav>
         <div className="savebox">
           <span className="savebox-name" title={state.lista.nome}>

@@ -53,6 +53,15 @@ Pedido do Victor: um painel para **organizar as redes sociais dos clientes**, no
 - Pendências: o que cada cliente precisa mandar (fotos, preços, logo).
 - Acesso só para a equipe Ominis.
 
+**Já existe (base):** página **Ominis** (`#/ominis`, só para quem está em `OMINIS`): todas as lojas com plano, dono, equipe e data; busca, filtro por plano, mudar plano, entrar na loja e abrir o catálogo. Lógica em `src/core/ominis.ts`.
+
+**Rascunho de como cresce (não feito):**
+1. **Redes por loja:** ao abrir uma loja no painel, uma aba "Redes" com Instagram, Facebook, WhatsApp e Google, cada uma com situação (ligada, falta acesso, desligada) e quem cuida. Dados em `ominis/{loja}/redes/{rede}`, que só a Ominis lê e grava (nunca dentro de `lojas/`, para o cliente não mexer). Senhas nunca no banco: a ligação é feita pelo serviço de publicação (OAuth).
+2. **Agenda de posts:** calendário por loja e um geral (semana), com artes e legendas puxadas do Posta Aí da loja. Cada post: data, rede, arte, legenda e situação (rascunho, aprovado pelo cliente, publicado). Primeiro só lembrete; depois publicação direta pelo serviço escolhido.
+3. **Pendências do cliente:** lista curta do que falta (fotos, preços, logo), com botão para mandar o pedido pelo WhatsApp.
+4. **Relatório do mês:** por loja, posts publicados, seguidores e pedidos vindos de cada rede (o catálogo já marca a origem com `?o=instagram`). Um resumo para mandar ao cliente.
+5. Na lista atual entram colunas novas: redes ligadas (ex.: 3 de 4) e próximo post.
+
 ## Fase 6 · Assinatura
 
 - Planos, teste grátis, bloqueio por falta de pagamento, termos de uso e privacidade (LGPD).

@@ -22,6 +22,7 @@ const Pedidos = lazy(() => import('./pages/Pedidos'));
 const Contas = lazy(() => import('./pages/Contas'));
 const PostaAi = lazy(() => import('./pages/PostaAi'));
 const Equipe = lazy(() => import('./pages/Equipe'));
+const Ominis = lazy(() => import('./pages/Ominis'));
 
 export default function App() {
   return (
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="importar" element={<Importar />} />
         <Route path="pdf" element={<Exportar aba="pdf" />} />
         <Route path="excel" element={<Exportar aba="excel" />} />
+        <Route path="ominis" element={<Ominis />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

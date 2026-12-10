@@ -173,3 +173,10 @@ export async function salvarEquipe(loja: string, equipe: string[], papeis: Acess
   d[`acessos/${loja}`] = { ...a, equipe, papeis } as unknown as Record<string, unknown>;
   localStorage.setItem(DB, JSON.stringify(d));
 }
+
+export async function mudarPlano(loja: string, plano: Acesso['plano']): Promise<void> {
+  const d = ler();
+  if (!d[`acessos/${loja}`]) throw Object.assign(new Error('loja não existe'), { code: 'not-found' });
+  d[`acessos/${loja}`] = { ...d[`acessos/${loja}`], plano };
+  localStorage.setItem(DB, JSON.stringify(d));
+}
