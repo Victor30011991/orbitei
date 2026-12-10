@@ -86,7 +86,10 @@ describe('F8: papéis', () => {
     const b = bloco('/vendasDia/{dia}');
     expect(b).toContain('allow create: if membro(loja) && diaDeVendas(dia);');
     expect(b).toContain('removedKeys().size() == 0');
-    expect(funcao('diaDeVendas')).toContain("keys().hasOnly(['dia', 'v'])");
+    expect(funcao('diaDeVendas')).toContain("keys().hasOnly(['dia', 'v', 'c'])");
+    expect(b).toContain('&& soAcrescentaOuCancela();');
+    expect(funcao('soAcrescentaOuCancela')).toContain('changedKeys()');
+    expect(funcao('soAcrescentaOuCancela')).toContain("affectedKeys().hasOnly(['cancelada'])");
   });
   it('caixa cria e altera só clientes, contas e caixas; histórico só acrescenta', () => {
     expect(bloco('/{col}/{id}')).toContain("allow create, update: if membro(loja) && col in ['clientes', 'contas', 'caixas'];");

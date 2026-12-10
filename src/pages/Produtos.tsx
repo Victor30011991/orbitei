@@ -12,6 +12,9 @@ import { SORT_LABELS, groupByCategory, sortProducts, type SortMode } from '../co
 import { calcPrice, paymentById, suggestedCents } from '../core/pricing';
 import { Balcao } from '../components/Balcao';
 import { ProductForm } from './ProductForm';
+import { Notice } from '../ui/ui';
+import { usePapel } from '../nuvem/NuvemProvider';
+import { pode } from '../core/permissoes';
 
 type ColKey = 'categoria' | 'unidade' | 'custo' | 'venda' | 'sugerido' | 'prop' | 'estoque' | 'obs';
 const COLS: { k: ColKey; label: string }[] = [
@@ -82,6 +85,10 @@ export default function Produtos() {
   useDocumentTitle('Produtos');
   const { state, act } = useApp();
   const { confirm, toast } = useFeedback();
+  // caixa: só consulta (sem custo, margem nem preço sugerido, que entregam o custo)
+  const papel = usePapel();
+  const editar = pode(papel, 'produtos');
+  const verCusto = pode(papel, 'custos');
   const { produtos, categorias } = state.lista;
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('todas');
@@ -125,7 +132,7 @@ export default function Produtos() {
       return n;
     });
   const toggleAll = () => setSel(todosMarcados ? new Set() : new Set(ordenados.map((p) => p.id)));
-  const colOn = (k: ColKey) => cols.has(k);
+  const colOn = (k: ColKey) => cols.has(k) && (verCusto || (k !== 'custo' && k !== 'sugerido'));
 
   function sortBy(asc: SortMode, desc: SortMode) {
     setSort(sort === asc ? desc : asc);
@@ -212,7 +219,7 @@ export default function Produtos() {
     return <span className="sug-ok">{formatBRL(sug)}</span>;
   };
 
-  const acoesRow = (p: Product) => (
+  const acoesRow = (p: Product) => !editar ? null : (
     <span className="row-actions">
       <button type="button" className="icon-btn" aria-label={`Editar ${p.nome}`} onClick={() => setForm({ p, novo: false })}>
         <Icon name="edit" />
@@ -226,7 +233,7 @@ export default function Produtos() {
     </span>
   );
 
-  const nomeLista = (
+  const nomeLista = !editar ? <strong>{state.lista.nome}</strong> : (
     <input className="title-input" aria-label="Nome da lista" value={state.lista.nome} onChange={(e) => act.nomeLista(e.target.value)} />
   );
 
@@ -244,15 +251,18 @@ export default function Produtos() {
             <Button variant="secondary" icon="calc" onClick={() => setBalcao((v) => !v)} aria-expanded={balcao}>
               Balcão
             </Button>
+            {editar && <>
             <Link to="/importar" className="btn btn-secondary">
               <Icon name="upload" /> Importar arquivo
             </Link>
             <Button icon="plus" onClick={() => setForm({ p: blank(), novo: true })}>
               Novo produto
             </Button>
+            </>}
           </>
         }
       />
+      {!editar && <Notice>Só consulta: seu papel ({papel}) não muda produtos, preços nem custos. Para mudar, peça ao dono ou ao gerente.</Notice>}
 
       {balcao && <Balcao produtos={produtos} />}
 
@@ -261,7 +271,7 @@ export default function Produtos() {
           titulo="Sua lista está vazia"
           icon="box"
           acoes={
-            <>
+            !editar ? undefined : <>
               <Button icon="plus" onClick={() => setForm({ p: blank(), novo: true })}>
                 Cadastrar primeiro produto
               </Button>
@@ -278,7 +288,7 @@ export default function Produtos() {
           <Indicadores
             itens={[
               { rotulo: 'Produtos', valor: produtos.length, nota: `${state.lista.categorias.length} categorias` },
-              {
+              ...(!verCusto ? [] : [{
                 rotulo: 'Margem média real',
                 valor: indicadores.media == null ? '—' : formatPercent(indicadores.media, 1),
                 nota: indicadores.media == null ? 'Informe custo e preço de venda' : `Sobre ${indicadores.calculados} produtos com custo e preço`,
@@ -287,14 +297,14 @@ export default function Produtos() {
                 rotulo: 'Sem custo cadastrado',
                 valor: indicadores.semCusto,
                 nota: indicadores.semCusto ? 'Não entram no cálculo de margem' : 'Todos têm custo',
-                tom: indicadores.semCusto ? 'warn' : 'ok',
+                tom: indicadores.semCusto ? ('warn' as const) : ('ok' as const),
               },
               {
                 rotulo: 'Abaixo do preço sugerido',
                 valor: indicadores.abaixo,
                 nota: indicadores.abaixo ? 'Revise em Precificação' : 'Preços em dia com as premissas',
-                tom: indicadores.abaixo ? 'warn' : 'ok',
-              },
+                tom: indicadores.abaixo ? 'warn' as const : 'ok' as const,
+              }]),
             ]}
           />
           <div className="toolbar">
@@ -330,7 +340,7 @@ export default function Produtos() {
               </Button>
               {showCols && (
                 <div className="pop-menu" role="group" aria-label="Colunas visíveis">
-                  {COLS.map((c) => (
+                  {COLS.filter((c) => verCusto || (c.k !== 'custo' && c.k !== 'sugerido')).map((c) => (
                     <label key={c.k} className="check">
                       <input
                         type="checkbox"
@@ -351,7 +361,7 @@ export default function Produtos() {
             </div>
           </div>
 
-          {visSel.length > 0 && (
+          {editar && visSel.length > 0 && (
             <div className="bulkbar" role="region" aria-label="Ações para os selecionados">
               <strong>
                 {visSel.length} selecionado{visSel.length === 1 ? '' : 's'}
@@ -403,9 +413,9 @@ export default function Produtos() {
                 <table className="table">
                   <thead>
                     <tr>
-                      <th className="c-check">
+                      {editar && <th className="c-check">
                         <input type="checkbox" aria-label="Selecionar todos" checked={todosMarcados} onChange={toggleAll} />
-                      </th>
+                      </th>}
                       <th aria-sort={sort === 'az' ? 'ascending' : sort === 'za' ? 'descending' : 'none'}>
                         <button type="button" className="th-btn" onClick={() => sortBy('az', 'za')}>
                           Produto {sort === 'az' ? '↑' : sort === 'za' ? '↓' : ''}
@@ -442,9 +452,9 @@ export default function Produtos() {
                         )}
                         {g.itens.map((p) => (
                           <tr key={p.id} className={sel.has(p.id) ? 'selected' : ''}>
-                            <td className="c-check">
+                            {editar && <td className="c-check">
                               <input type="checkbox" aria-label={`Selecionar ${p.nome}`} checked={sel.has(p.id)} onChange={() => toggle(p.id)} />
-                            </td>
+                            </td>}
                             <td className="strong">{p.nome}</td>
                             {colOn('categoria') && <td>{p.categoria ? <span title={p.categoria}><Chip>{p.categoria}</Chip></span> : <span className="muted">—</span>}</td>}
                             {colOn('unidade') && <td className="muted nowrap">{p.unidade}</td>}
@@ -455,7 +465,7 @@ export default function Produtos() {
                             )}
                             {colOn('venda') && (
                               <td className="num">
-                                <InlineMoney strong value={p.venda} label={`preço de venda de ${p.nome}`} onCommit={(v) => act.campo(p.id, 'venda', v)} />
+                                {editar ? <InlineMoney strong value={p.venda} label={`preço de venda de ${p.nome}`} onCommit={(v) => act.campo(p.id, 'venda', v)} /> : <strong>{formatBRL(p.venda)}</strong>}
                               </td>
                             )}
                             {colOn('sugerido') && <td className="num">{renderSugerido(p)}</td>}
@@ -478,10 +488,10 @@ export default function Produtos() {
                     {g.itens.map((p) => (
                       <article key={p.id} className="pcard">
                         <div className="pcard-top">
-                          <label className="check">
+                          {editar ? <label className="check">
                             <input type="checkbox" checked={sel.has(p.id)} onChange={() => toggle(p.id)} aria-label={`Selecionar ${p.nome}`} />
                             <strong>{p.nome}</strong>
-                          </label>
+                          </label> : <strong>{p.nome}</strong>}
                           {acoesRow(p)}
                         </div>
                         <div className="pcard-meta">
@@ -489,18 +499,18 @@ export default function Produtos() {
                           <span className="muted">por {p.unidade}</span>
                         </div>
                         <dl className="pcard-prices">
-                          <div>
+                          {verCusto && <div>
                             <dt>Custo</dt>
                             <dd>{formatBRL(p.custo)}</dd>
-                          </div>
+                          </div>}
                           <div>
                             <dt>Venda</dt>
                             <dd className="strong">{formatBRL(p.venda)}</dd>
                           </div>
-                          <div>
+                          {verCusto && <div>
                             <dt>Sugerido</dt>
                             <dd>{renderSugerido(p)}</dd>
-                          </div>
+                          </div>}
                           <div>
                             <dt>Proporcional</dt>
                             <dd>{renderProp(p)}</dd>
@@ -512,14 +522,14 @@ export default function Produtos() {
                 ))}
               </div>
               <p className="muted table-foot">
-                Mostrando {ordenados.length} de {produtos.length} produtos · preço proporcional calculado sobre o preço de venda arredondado · clique em um valor para editar rápido.
+                Mostrando {ordenados.length} de {produtos.length} produtos · preço proporcional calculado sobre o preço de venda arredondado{editar ? ' · clique em um valor para editar rápido' : ''}.
               </p>
             </>
           )}
         </>
       )}
 
-      {form && <ProductForm key={form.p.id} inicial={form.p} novo={form.novo} onClose={() => setForm(null)} />}
+      {editar && form && <ProductForm key={form.p.id} inicial={form.p} novo={form.novo} onClose={() => setForm(null)} />}
     </div>
   );
 }

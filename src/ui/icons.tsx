@@ -37,6 +37,9 @@ const PATHS: Record<string, string> = {
   cloud: 'M7 18h10.5a4 4 0 00.6-7.95A6 6 0 006.3 9.1 4.5 4.5 0 007 18z',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   externo: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5',
+  // pedido do catálogo (sacola) e página da loja (tela com endereço)
+  sacola: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2',
+  pagina: 'M4 5h16v14H4zM4 9h16M7 7h.01M10 7h.01',
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {

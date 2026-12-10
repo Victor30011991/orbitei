@@ -6,7 +6,7 @@ import { LeitorCamera } from '../components/LeitorCamera';
 import { PixBalcao } from '../components/PixQr';
 import VendaOutroDia, { conferir } from '../components/VendaOutroDia';
 import { caixaAberto, vendasDoCaixa } from '../core/caixa';
-import { useQuem } from '../nuvem/NuvemProvider';
+import { usePode, useQuem } from '../nuvem/NuvemProvider';
 import { Link } from 'react-router-dom';
 import { useApp } from '../state/store';
 import { useDocumentTitle, useFeedback } from '../ui/feedback';
@@ -74,6 +74,7 @@ function QtdLinha({ valor, unidade, rotulo, onChange }: { valor: number; unidade
 
 export default function Pdv() {
   useDocumentTitle('Vendas (PDV)');
+  const verCusto = usePode('custos');
   const { state, act } = useApp();
   const quem = useQuem();
   const { toast, confirm } = useFeedback();
@@ -350,7 +351,7 @@ export default function Pdv() {
     toast('Itens da última compra adicionados. Ajuste o que mudou.');
   }
   function mandarResumo() {
-    window.open(linkWhatsapp('', resumoDiaTexto(res, dia, state.loja, comp)), '_blank', 'noopener');
+    window.open(linkWhatsapp('', resumoDiaTexto(res, dia, state.loja, comp).split('\n').filter((l) => verCusto || !l.includes('Lucro bruto')).join('\n')), '_blank', 'noopener');
   }
   function porNaLista(ps: Product[]) {
     act.compras(porNaListaCompras(config.compras, ps));
@@ -830,7 +831,8 @@ export default function Pdv() {
                 },
                 { rotulo: 'Ticket médio', valor: formatBRL(res.ticketMedio), nota: 'Total ÷ número de vendas' },
                 { rotulo: 'Descontos dados', valor: formatBRL(res.descontos), nota: `${String(res.descontoPct).replace('.', ',')}% do preço de tabela`, tom: res.descontoPct > 10 ? 'warn' : 'neutro' },
-                { rotulo: 'Lucro bruto estimado', valor: formatBRL(res.lucroBruto), nota: 'Total − custo dos produtos − taxas (sem despesas fixas)', tom: res.lucroBruto > 0 ? 'ok' : 'warn' },
+                // caixa não vê lucro (entrega o custo)
+                ...(verCusto ? [{ rotulo: 'Lucro bruto estimado', valor: formatBRL(res.lucroBruto), nota: 'Total − custo dos produtos − taxas (sem despesas fixas)', tom: res.lucroBruto > 0 ? ('ok' as const) : ('warn' as const) }] : []),
               ]}
             />
             <div className="row-gap wrap">

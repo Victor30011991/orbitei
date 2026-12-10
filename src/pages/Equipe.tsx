@@ -169,7 +169,14 @@ export default function Equipe() {
             </li>
           ))}
         </ul>
-        <p className="muted eq-nota">Por enquanto, todas as pessoas da equipe veem e mexem em tudo da loja. O papel mostra quem faz o quê.</p>
+        <dl className="muted eq-nota eq-papeis">
+          <dt>Dono</dt>
+          <dd>Faz tudo, cuida da equipe e do nome da loja.</dd>
+          <dt>Gerente</dt>
+          <dd>Faz tudo na loja, menos cuidar da equipe.</dd>
+          <dt>Caixa</dt>
+          <dd>Vende no PDV, abre e fecha o caixa, cuida de clientes, fiado, pedidos e lista de compras. Não vê custos nem margens e não muda produtos, preços, página da loja ou configurações.</dd>
+        </dl>
       </section>
 
       {gere && (

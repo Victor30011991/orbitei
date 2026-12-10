@@ -88,6 +88,8 @@ export async function gravar(ops: Op[]) {
   // como o servidor de verdade: uma gravação de cada vez, mesmo com várias abas
   await navigator.locks.request('falso.db', async () => aplicarNoBanco(ops));
   avisar();
+  // como o Firestore: sem internet, a gravação fica no aparelho e a promessa só termina quando a conexão volta
+  if (navigator.onLine === false) await new Promise<void>((r) => window.addEventListener('online', () => r(), { once: true }));
 }
 
 function aplicarNoBanco(ops: Op[]) {
@@ -241,3 +243,8 @@ if (typeof window !== 'undefined')
     presoSemInternet = false;
   });
 export const esperarEnvios = (): Promise<void> => (presoSemInternet ? new Promise(() => undefined) : Promise.resolve());
+
+/** "Sair mesmo assim": esquece a fila que não chegou (no Firestore, apaga a cópia guardada no aparelho). */
+export async function descartarFila(): Promise<void> {
+  presoSemInternet = false;
+}

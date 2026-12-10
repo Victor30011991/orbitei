@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Acesso } from '../core/lojas';
 import { Button, Field, Modal } from '../ui/ui';
 import './entrar.css';
@@ -44,6 +44,11 @@ export function EscolherLoja(p: {
   const [erro, setErro] = useState('');
   const [tentou, setTentou] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  // a lista de lojas abre com o foco na primeira loja (e não no X de fechar)
+  const primeira = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (p.aberto && !p.cadastro) primeira.current?.focus();
+  }, [p.aberto, p.cadastro]);
 
   useEffect(() => {
     if (!p.cadastro) return;
@@ -131,9 +136,9 @@ export function EscolherLoja(p: {
     >
       <p className="muted">{p.ominis ? 'Você está na equipe Ominis: vê todas as lojas e entra em qualquer uma.' : `Entrando como ${quem}.`}</p>
       <ul className="lista-lojas">
-        {p.lojas.map((l) => (
+        {p.lojas.map((l, i) => (
           <li key={l.id}>
-            <button type="button" className="btn btn-light lista-lojas-item" onClick={() => p.abrir(l)} aria-current={l.id === p.aberta ? 'true' : undefined}>
+            <button ref={i === 0 ? primeira : undefined} type="button" className="btn btn-light lista-lojas-item" onClick={() => p.abrir(l)} aria-current={l.id === p.aberta ? 'true' : undefined}>
               <span className="lista-lojas-nome">{l.nome}</span>
               <span className="lista-lojas-info">{SITE + l.id}</span>
               {p.ominis && <span className="lista-lojas-info">{PLANO[l.plano] ?? l.plano} · dono: {l.dono}</span>}

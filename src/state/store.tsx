@@ -44,13 +44,40 @@ type Action =
   | { t: 'salvo' }
   | { t: 'nuvem'; lista: ListState; loja: StoreInfo; config: Settings };
 
+/**
+ * "Desfazer importação" sobrevive ao recarregar: guarda só o registro da última importação
+ * (ids dos produtos novos e como estavam os atualizados), junto com a loja em que ela foi feita.
+ */
+const DESFAZER = 'orbitei.ultimaImportacao';
+/** loja guardada neste aparelho (a mesma chave de src/nuvem/NuvemProvider.tsx) */
+const lojaAqui = () => localStorage.getItem('orbitei.loja') ?? '';
+function lerImportacao(): ImportRecord | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(DESFAZER) ?? 'null') as { loja: string; rec: ImportRecord } | null;
+    return x && x.loja === lojaAqui() && Array.isArray(x.rec?.adicionados) && Array.isArray(x.rec?.atualizados) ? x.rec : null;
+  } catch {
+    return null;
+  }
+}
+function guardarImportacao(rec: ImportRecord | null) {
+  try {
+    if (!rec) return localStorage.removeItem(DESFAZER);
+    const json = JSON.stringify({ loja: lojaAqui(), rec });
+    // fotos grandes nos produtos atualizados: melhor não guardar do que estourar o espaço do navegador
+    if (json.length > 2_000_000) return localStorage.removeItem(DESFAZER);
+    localStorage.setItem(DESFAZER, json);
+  } catch {
+    /* sem espaço ou sem armazenamento: o desfazer vale só até recarregar */
+  }
+}
+
 const initial = (): AppState => ({
   lista: { nome: 'Minha lista de preços', produtos: [], categorias: [] },
   loja: defaultStore(),
   config: defaultSettings(),
   sujo: false,
   intacto: true,
-  ultimaImportacao: null,
+  ultimaImportacao: lerImportacao(),
 });
 
 function withCategory(cats: string[], name: string): string[] {
@@ -179,6 +206,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, initial);
 
   useEffect(() => applyTheme(state.loja.cores), [state.loja.cores]);
+  useEffect(() => guardarImportacao(state.ultimaImportacao), [state.ultimaImportacao]);
 
   // avisa antes de fechar/atualizar a página com alterações não salvas
   useEffect(() => {

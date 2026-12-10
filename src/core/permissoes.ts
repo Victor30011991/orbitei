@@ -86,9 +86,19 @@ export function podeGravar(papel: Papel | '', g: Gravacao, atual?: Record<string
 
   if (col === 'produtos') return !g.apagar && !!atual && !!g.campos && g.campos.every((c) => c.length === 1 && c[0] === 'estoque');
   if (col === 'vendasDia') {
-    if (g.apagar || !g.dados || !so(Object.keys(g.dados), ['dia', 'v']) || g.dados.dia !== id) return false;
+    if (g.apagar || !g.dados || !so(Object.keys(g.dados), ['dia', 'v', 'c']) || g.dados.dia !== id) return false;
+    const novas = (g.dados.v ?? {}) as Record<string, unknown>;
     // o caixa não some com vendas (cancelar marca `cancelada`)
-    return Object.values((g.dados.v ?? {}) as Record<string, unknown>).every((v) => !ehDel(v));
+    if (!Object.values(novas).every((v) => !ehDel(v))) return false;
+    // só acrescenta vendas; a única já existente que muda é a indicada em `c`, e só ganha `cancelada`
+    const antes = ((atual?.v ?? {}) as Record<string, Record<string, unknown>>);
+    const mudadas = Object.keys(novas).filter((k) => k in antes && !mesmo(antes[k], novas[k]));
+    if (!mudadas.length) return true;
+    const c = g.dados.c;
+    if (typeof c !== 'string' || mudadas.some((k) => k !== c)) return false;
+    const depois = novas[c] as Record<string, unknown>;
+    const chaves = [...new Set([...Object.keys(antes[c]), ...Object.keys(depois)])].filter((k) => !mesmo(antes[c][k], depois[k]));
+    return so(chaves, ['cancelada']) && typeof depois.cancelada === 'string';
   }
   if ((COLECOES_CAIXA as readonly string[]).includes(col)) return !g.apagar;
   if (col === 'historico') return !g.apagar && !atual;

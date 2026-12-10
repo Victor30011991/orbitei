@@ -7,6 +7,9 @@ import { paletteFromImage, shrinkImage } from '../export/palette';
 import { LOGO_COLORS } from '../core/defaults';
 import { isHex } from '../ui/theme';
 import type { Colors } from '../types';
+import { useNuvem } from '../nuvem/NuvemProvider';
+import { ehOminis } from '../core/lojas';
+import { pode } from '../core/permissoes';
 
 const COLOR_FIELDS: { k: keyof Colors; label: string; hint: string }[] = [
   { k: 'primaria', label: 'Cor principal', hint: 'Botões, cabeçalho da tabela no PDF e Excel.' },
@@ -54,6 +57,7 @@ export default function Loja() {
   return (
     <div className="page">
       <PageHeader titulo="Minha loja" subtitulo="Estes dados identificam a sua loja nos documentos comerciais (PDF) e definem as cores do sistema." />
+      <NomeNoOrbitei />
 
       <div className="two-col">
         <section className="card">
@@ -148,5 +152,66 @@ export default function Loja() {
         <Notice tone="info">As cores mudam na hora, em todo o sistema. Textos de botões e cabeçalhos escolhem sozinhos branco ou escuro para manter a leitura.</Notice>
       </section>
     </div>
+  );
+}
+
+/** Nome da loja no Orbitei (lista de lojas, menu e painel da Ominis): só o dono e a Ominis mudam. */
+function NomeNoOrbitei() {
+  const n = useNuvem();
+  const { toast } = useFeedback();
+  const atual = n.loja?.nome ?? '';
+  const [nome, setNome] = useState(atual);
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => setNome(atual), [atual]);
+  if (!n.loja || n.fase !== 'conectado' || !n.servico) return null;
+  const muda = pode(n.papel, 'nomeLoja') || ehOminis(n.email);
+  const limpo = nome.trim();
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!limpo) return setErro('Escreva o nome da loja.');
+    if (limpo.length > 60) return setErro('Use até 60 letras.');
+    setSalvando(true);
+    try {
+      await n.servico!.renomearLoja(n.loja!.id, limpo);
+      await n.recarregarLojas();
+      toast(`A loja agora se chama ${limpo}.`);
+    } catch {
+      setErro('Não foi possível salvar o nome agora. Confira a internet e tente de novo.');
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby="loja-nome-orbitei">
+      <h2 id="loja-nome-orbitei">Nome da loja no Orbitei</h2>
+      {muda ? (
+        <form className="loja-renomear" onSubmit={salvar} noValidate>
+          <Field label="Nome" erro={erro} hint={`Aparece na lista de lojas e no menu da equipe. O link continua orbitei.com.br/${n.loja.id}.`}>
+            {(id) => (
+              <input
+                id={id}
+                value={nome}
+                maxLength={60}
+                onChange={(e) => {
+                  setNome(e.target.value);
+                  if (erro) setErro('');
+                }}
+                aria-invalid={!!erro}
+              />
+            )}
+          </Field>
+          <Button type="submit" disabled={salvando || !limpo || limpo === atual}>
+            {salvando ? 'Salvando…' : 'Salvar nome'}
+          </Button>
+        </form>
+      ) : (
+        <p>
+          <strong>{atual}</strong> <span className="muted">· só o dono da loja muda este nome.</span>
+        </p>
+      )}
+    </section>
   );
 }

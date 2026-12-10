@@ -9,10 +9,12 @@ import { compactar } from '../core/compactar';
 import { Button, Modal } from '../ui/ui';
 import { defaultSettings, defaultStore } from '../core/defaults';
 import { ehOminis, linkDe, papelDe, problemaNoLink, sugestoes, type Acesso } from '../core/lojas';
-import { pode } from '../core/permissoes';
+import { pode, type Acao } from '../core/permissoes';
+import type { Papel } from '../core/lojas';
+import { desfazerOps, ehRecusa, enviarSeparando, filtrarPorPapel, oQueE } from './papelNuvem';
 import { EscolherLoja } from './EscolherLoja';
 import { Entrar } from './Entrar';
-import { COLECOES, definirLoja, dividir, igual, inicioJanela, juntar, nuvemVazia, planejarEscritas, type Nuvem } from './modelo';
+import { COLECOES, aplicarOps, definirLoja, dividir, igual, inicioJanela, juntar, nuvemVazia, type Nuvem, type Op } from './modelo';
 import type { Parte } from './servico';
 
 type Servico = typeof import('./servico');
@@ -53,6 +55,8 @@ interface NuvemCtx {
   recarregarLojas: () => Promise<void>;
   /** saindo: esperando as últimas alterações chegarem à nuvem */
   saindo: boolean;
+  /** papel de quem está usando na loja aberta (fora da nuvem: dono) */
+  papel: Papel;
 }
 
 const Ctx = createContext<NuvemCtx | null>(null);
@@ -103,6 +107,15 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   const [avisoSair, setAvisoSair] = useState(false);
   const [erro, setErro] = useState('');
   const [pendentes, setPendentes] = useState(0);
+  /** gravações mandadas que a nuvem ainda não confirmou (para dizer quantas se perdem ao sair sem internet) */
+  const noAr = useRef(new Set<Op>());
+  /** a nuvem não aceitou algo deste papel: o que foi desfeito na tela */
+  const [recusa, setRecusa] = useState<{ papel: string; partes: string[]; vendas: number; nuvem?: boolean } | null>(null);
+  const recarregarRef = useRef<(() => Promise<void>) | null>(null);
+  /** voltando depois de um erro, na mesma loja: junta o que ficou aqui com o que está na nuvem, sem perguntar */
+  const retomar = useRef<Nuvem | null>(null);
+  /** confirmação de "Sair mesmo assim" (quantas alterações se perdem) */
+  const [perder, setPerder] = useState(0);
   const [loja, setLoja] = useState<Acesso | null>(null);
   const [lojas, setLojas] = useState<Acesso[]>([]);
   /** a loja aberta é outra que não a guardada neste aparelho: o que está na tela não é dela */
@@ -136,7 +149,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
       const code = (e as { code?: string }).code ?? '';
       setErro(
         code === 'permission-denied'
-          ? 'A nuvem recusou o acesso. Confira se as regras de segurança foram coladas no Firebase.'
+          ? 'Sua conta não tem permissão para abrir esta loja agora. Peça ao dono da loja para conferir a equipe. Os dados continuam neste aparelho.'
           : 'Não foi possível falar com a nuvem. Os dados continuam neste aparelho.',
       );
       ir('erro');
@@ -144,23 +157,70 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
     [ir],
   );
 
+  /** Papel de quem está usando a loja aberta (sem loja: dono, o sistema é todo dele). */
+  const papelAgora = useCallback((): Papel | '' => (lojaRef.current ? papelDe(lojaRef.current, emailRef.current) : 'dono'), []);
+
+  /** Põe na tela um retrato (só as partes da nuvem; o resto do estado fica). */
+  const mostrar = useCallback(
+    (n: Nuvem) => {
+      const novo = juntar(n, stateRef.current);
+      stateRef.current = { ...stateRef.current, ...novo, sujo: false, intacto: false };
+      act.nuvem(novo);
+    },
+    [act],
+  );
+
+  /**
+   * A nuvem recusou gravações (o papel mudou, por exemplo). Nada trava:
+   * vendas novas continuam aqui e serão mandadas de novo; o resto volta ao que estava na tela.
+   */
+  const recusou = useCallback(
+    (antes: Nuvem, ops: Op[]) => {
+      const ehVendaNova = (o: Op) => o.caminho[2] === 'vendasDia' && !(o.dados && 'c' in o.dados);
+      const vendas = ops.filter(ehVendaNova);
+      const outras = ops.filter((o) => !ehVendaNova(o));
+      if (outras.length) {
+        base.current = desfazerOps(base.current, antes, outras);
+        mostrar(desfazerOps(dividir(stateRef.current), antes, outras));
+      }
+      // a venda nunca some da tela: a base volta a não ter a venda, e ela sobe de novo na próxima vez
+      if (vendas.length) base.current = desfazerOps(base.current, antes, vendas);
+      setRecusa({ papel: '', nuvem: true, partes: [...new Set(outras.map(oQueE))], vendas: vendas.reduce((n, o) => n + Object.keys((o.dados?.v ?? {}) as object).length, 0) });
+      // o papel pode ter mudado com a tela aberta: lê de novo (o menu e as telas passam a seguir o papel novo)
+      recarregarRef.current?.().catch(() => undefined);
+    },
+    [mostrar],
+  );
+
   /** Envia o que mudou neste aparelho desde a última vez. */
   const enviar = useCallback(() => {
     const s = svc.current;
     if (!s) return;
-    const atual = dividir(stateRef.current);
-    const ops = planejarEscritas(base.current, atual);
+    const papel = papelAgora();
+    // o que o papel não pode mudar nem sai daqui: a tela volta e avisa
+    const { ops, recusadas, permitido } = filtrarPorPapel(papel, base.current, dividir(stateRef.current));
+    if (recusadas.length) {
+      mostrar(permitido);
+      setRecusa({ papel, partes: [...new Set(recusadas.map(oQueE))], vendas: 0 });
+    }
     if (!ops.length) return;
-    const regs = registrosDe(base.current, atual, nomeDe(emailRef.current, nomeRef.current));
+    const regs = registrosDe(base.current, permitido, nomeDe(emailRef.current, nomeRef.current));
     if (regs.length) s.registrar(regs).catch(() => undefined);
-    base.current = atual;
+    const antes = base.current;
+    base.current = permitido;
     setPendentes((n) => n + 1);
-    s.gravar(ops)
+    for (const o of ops) noAr.current.add(o);
+    // vendas num lote próprio; se a nuvem recusar algo, só aquilo fica de fora
+    enviarSeparando(s.gravar, ops)
+      .then(({ recusadas: r }) => r.length && recusou(antes, r))
       .catch(falhar)
-      .finally(() => setPendentes((n) => n - 1));
+      .finally(() => {
+        for (const o of ops) noAr.current.delete(o);
+        setPendentes((n) => n - 1);
+      });
     // o aparelho guarda a fila mesmo se a página fechar: já pode considerar salvo
     act.salvo();
-  }, [act, falhar]);
+  }, [act, falhar, mostrar, papelAgora, recusou]);
 
   /** Mostra na tela o que está na nuvem. */
   const aplicar = useCallback(() => {
@@ -196,6 +256,14 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
         act.nuvem(novo);
         ir('conectado');
         enviar();
+      } else if (base.current.raiz && retomar.current) {
+        // voltou depois de um erro, na mesma loja: o que ficou aqui (vendas inclusive) vai por cima do que está na nuvem
+        const velha = retomar.current;
+        retomar.current = null;
+        const { ops } = filtrarPorPapel(papelAgora(), velha, dividir(stateRef.current));
+        ir('conectado');
+        mostrar(aplicarOps(base.current, ops));
+        enviar();
       } else if (base.current.raiz) {
         if (stateRef.current.intacto) {
           ir('conectado');
@@ -207,7 +275,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
         enviar();
       }
     },
-    [aplicar, enviar, ir, act],
+    [aplicar, enviar, ir, act, mostrar, papelAgora],
   );
 
   const ouvir = useCallback(() => {
@@ -354,6 +422,8 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
       if (chave === ultimoCardapio.current) return;
       ultimoCardapio.current = chave;
       svc.current?.publicarCardapio(JSON.stringify(arquivo)).catch((e) => {
+        // papel sem permissão de publicar: não trava nada (vendas seguem); só não publica
+        if (ehRecusa(e)) return;
         ultimoCardapio.current = '';
         falhar(e);
       });
@@ -369,6 +439,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
       if (json === ultimaEntrada.current) return;
       ultimaEntrada.current = json;
       svc.current?.publicarEntrada(json).catch((e) => {
+        if (ehRecusa(e)) return;
         ultimaEntrada.current = '';
         falhar(e);
       });
@@ -455,10 +526,10 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
    * Sai da nuvem neste aparelho. Antes, manda o que falta e espera chegar;
    * se ainda houver alteração presa (sem internet), avisa e não apaga nada.
    */
-  const sair = useCallback(async () => {
+  const sair = useCallback(async (forcar = false) => {
     const s = svc.current;
-    if (faseRef.current === 'conectado') enviar();
-    if (s && lojaRef.current) {
+    if (faseRef.current === 'conectado' && !forcar) enviar();
+    if (s && lojaRef.current && !forcar) {
       setSaindo(true);
       const chegou = await Promise.race([
         s.esperarEnvios().then(
@@ -474,6 +545,7 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
       }
     }
     setAvisoSair(false);
+    setPerder(0);
     pararOuvir.current?.();
     pararOuvir.current = null;
     lojaRef.current = null;
@@ -483,11 +555,30 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
     marcar(false);
     ir('desligado');
     limpar();
+    if (forcar) {
+      // aparelho emprestado: tira daqui também a fila que não chegou, e começa do zero
+      await s?.sair().catch(() => undefined);
+      await s?.descartarFila().catch(() => undefined);
+      window.location.reload();
+      return;
+    }
     void s?.sair();
   }, [enviar, ir, limpar]);
 
+  /** Quantas alterações se perdem se sair agora: as mandadas sem resposta e as que ainda nem saíram. */
+  const naoChegaram = useCallback(() => {
+    const falta = filtrarPorPapel(papelAgora(), base.current, dividir(stateRef.current)).ops;
+    const todas = [...noAr.current, ...falta];
+    const vendas = todas.filter((o) => o.caminho[2] === 'vendasDia').reduce((n, o) => n + Object.keys((o.dados?.v ?? {}) as object).length, 0);
+    return { total: todas.length, vendas };
+  }, [papelAgora]);
+
   const tentarDeNovo = useCallback(() => {
-    if (svc.current && email && loja) ouvir();
+    if (svc.current && email && loja) {
+      // a mesma loja: nada de perguntar "qual lista vale"; o que ficou aqui segue para a nuvem
+      if (!stateRef.current.intacto) retomar.current = base.current;
+      ouvir();
+    }
     else if (svc.current && email) carregarLojas(svc.current, email).catch(falhar);
     else entrar();
   }, [email, entrar, ouvir, loja, carregarLojas, falhar]);
@@ -504,14 +595,23 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  recarregarRef.current = recarregarLojas;
+
   const escolher = (origem: 'nuvem' | 'aparelho') => {
     ir('conectado');
-    if (origem === 'nuvem') aplicar();
-    else enviar();
+    if (origem === 'aparelho') return enviar();
+    // vendas feitas aqui que a nuvem ainda não tem nunca se perdem: entram por cima da lista da nuvem
+    const locais = stateRef.current.config.vendas ?? [];
+    aplicar();
+    const naNuvem = new Set([...base.current.dias.values()].flatMap((d) => Object.keys(d)));
+    for (const v of locais.filter((x) => !naNuvem.has(x.id)).reverse()) {
+      if (v.cancelada) act.config((c) => ({ ...c, vendas: [v, ...(c.vendas ?? [])] }));
+      else act.registrarVenda(v);
+    }
   };
 
   const value = useMemo<NuvemCtx>(
-    () => ({ fase, email, nome, online, enviando: pendentes > 0, erro, servico, loja, lojas, trocarLoja, abrirLoja, entrar, sair: () => void sair(), tentarDeNovo, recarregarLojas, saindo }),
+    () => ({ fase, email, nome, online, enviando: pendentes > 0, erro, servico, loja, lojas, trocarLoja, abrirLoja, entrar, sair: () => void sair(), tentarDeNovo, recarregarLojas, saindo, papel: (loja ? papelDe(loja, email) : 'dono') || 'caixa' }),
     [fase, email, nome, online, pendentes, erro, servico, loja, lojas, trocarLoja, abrirLoja, entrar, sair, tentarDeNovo, recarregarLojas, saindo],
   );
 
@@ -539,21 +639,78 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
       />
       <Modal
         open={avisoSair}
-        title="Ainda falta enviar"
-        onClose={() => setAvisoSair(false)}
+        title={perder ? 'Sair e perder as alterações?' : 'Ainda falta enviar'}
+        onClose={() => {
+          setAvisoSair(false);
+          setPerder(0);
+        }}
         footer={
-          <>
-            <Button variant="secondary" onClick={() => setAvisoSair(false)}>
-              Continuar conectado
-            </Button>
-            <Button onClick={() => void sair()} disabled={saindo}>
-              {saindo ? 'Enviando…' : 'Tentar sair de novo'}
-            </Button>
-          </>
+          perder ? (
+            <>
+              <Button variant="secondary" onClick={() => setPerder(0)}>
+                Voltar
+              </Button>
+              <Button variant="danger" onClick={() => void sair(true)}>
+                Sair e perder {perder === 1 ? '1 alteração' : `${perder} alterações`}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={() => setPerder(Math.max(1, naoChegaram().total))}>
+                Sair mesmo assim
+              </Button>
+              <Button variant="secondary" onClick={() => setAvisoSair(false)}>
+                Continuar conectado
+              </Button>
+              <Button onClick={() => void sair()} disabled={saindo}>
+                {saindo ? 'Enviando…' : 'Tentar sair de novo'}
+              </Button>
+            </>
+          )
         }
       >
-        <p>Algumas alterações ainda não chegaram à nuvem{online ? '' : ', porque o aparelho está sem internet'}.</p>
-        <p className="muted">Se sair agora, elas se perdem. Por isso nada foi apagado desta tela: conecte à internet e tente sair de novo.</p>
+        {perder ? (
+          (() => {
+            const { vendas } = naoChegaram();
+            return (
+              <>
+                <p>
+                  <strong>{perder === 1 ? '1 alteração' : `${perder} alterações`}</strong>
+                  {vendas ? ` (${vendas === 1 ? '1 venda' : `${vendas} vendas`} entre elas)` : ''} ainda não {perder === 1 ? 'chegou' : 'chegaram'} à nuvem e {perder === 1 ? 'será perdida' : 'serão perdidas'}.
+                </p>
+                <p className="muted">A loja fecha neste aparelho e nada dela fica guardado aqui. Use só se o aparelho não for seu ou se não der para esperar a internet voltar.</p>
+              </>
+            );
+          })()
+        ) : (
+          <>
+            <p>Algumas alterações ainda não chegaram à nuvem{online ? '' : ', porque o aparelho está sem internet'}.</p>
+            <p className="muted">Se sair agora, elas se perdem. Por isso nada foi apagado desta tela: conecte à internet e tente sair de novo.</p>
+          </>
+        )}
+      </Modal>
+      <Modal
+        open={!!recusa}
+        title="Alteração desfeita"
+        onClose={() => setRecusa(null)}
+        footer={<Button onClick={() => setRecusa(null)}>Entendi</Button>}
+      >
+        {recusa && recusa.nuvem && recusa.partes.length > 0 && (
+          <p>
+            A nuvem não aceitou esta mudança: {recusa.partes.join(', ')}. Seu papel nesta loja pode ter mudado. A alteração foi desfeita nesta tela.
+          </p>
+        )}
+        {recusa && !recusa.nuvem && recusa.partes.length > 0 && (
+          <p>
+            Seu papel ({recusa.papel || 'sem acesso'}) não pode mudar isto: {recusa.partes.join(', ')}. A alteração foi desfeita nesta tela.
+          </p>
+        )}
+        {recusa && recusa.vendas > 0 && (
+          <p>
+            A nuvem ainda não aceitou {recusa.vendas === 1 ? '1 venda' : `${recusa.vendas} vendas`}. {recusa.vendas === 1 ? 'Ela continua guardada' : 'Elas continuam guardadas'} neste aparelho e {recusa.vendas === 1 ? 'será enviada' : 'serão enviadas'} de novo. Peça ao dono da loja para conferir seu papel em Equipe.
+          </p>
+        )}
+        <p className="muted">As vendas continuam indo para a nuvem normalmente. Se precisar mudar isto, peça ao dono ou ao gerente da loja.</p>
       </Modal>
       <Modal
         open={fase === 'escolher'}
@@ -597,4 +754,13 @@ export function useNuvem() {
 /** Caixa não publica catálogo nem página (as regras recusam): quem publica é o dono ou o gerente. */
 function podePublicar(loja: Acesso | null, email: string): boolean {
   return !loja || pode(papelDe(loja, email), 'publicar');
+}
+
+/** Papel de quem está usando a loja aberta (fora da nuvem, o sistema é todo de quem usa: dono). */
+export function usePapel(): Papel {
+  return useNuvem().papel;
+}
+/** Pode fazer isto na loja aberta? (src/core/permissoes.ts) */
+export function usePode(acao: Acao): boolean {
+  return pode(usePapel(), acao);
 }
