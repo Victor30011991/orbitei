@@ -65,11 +65,13 @@ function visualDe(v: unknown): VisualCardapio | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const o = v as Record<string, unknown>;
   const out: VisualCardapio = {};
-  for (const k of ['fundo', 'principal', 'destaque', 'papel'] as const) {
+  for (const k of ['fundo', 'principal', 'destaque', 'papel', 'escuro'] as const) {
     const c = corHex(o[k]);
     if (c) out[k] = c;
   }
   if (o.letra === 'slab' || o.letra === 'classica' || o.letra === 'simples') out.letra = o.letra;
+  if (o.estilo === 'restaurante' || o.estilo === 'emporio') out.estilo = o.estilo;
+  if (o.tema === 'escuro' || o.tema === 'claro') out.tema = o.tema;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -227,6 +229,10 @@ export interface CardapioArquivo {
     cores: { p: string; d: string; f: string; k?: string; b?: string };
     /** letra dos títulos */
     letra?: VisualCardapio['letra'];
+    /** só no modo restaurante (sem isto: empório) */
+    estilo?: 'restaurante';
+    /** modo restaurante: tema da página */
+    tema?: 'escuro' | 'claro';
     /** regra do cartão fidelidade: n compras, p prêmio, m compra mínima (centavos) */
     fid?: { n: number; p: string; m: number };
     whatsapp: string;
@@ -379,6 +385,7 @@ export function montarCardapio(lista: ListState, loja: StoreInfo, logo: string |
   const cupPub = cuponsParaCardapio(v.cupons ?? [], hoje);
   const cores = loja.cores ?? LOGO_COLORS;
   const vis = v.visual ?? {};
+  const restaurante = vis.estilo === 'restaurante';
   const hs = v.horarios;
   const fid = extras.fidelidade;
   return {
@@ -389,8 +396,9 @@ export function montarCardapio(lista: ListState, loja: StoreInfo, logo: string |
         nome: loja.nomeFantasia || 'Loja',
         slogan: v.slogan.trim() || loja.informacoes.trim(),
         logo,
-        cores: { p: vis.principal ?? cores.primaria, d: vis.destaque ?? cores.destaque, f: vis.papel ?? cores.fundo, b: vis.fundo ?? FUNDO_CARDAPIO, ...(v.entrada?.escuro ? { k: v.entrada.escuro } : {}) },
+        cores: { p: vis.principal ?? cores.primaria, d: vis.destaque ?? cores.destaque, f: vis.papel ?? cores.fundo, b: vis.fundo ?? FUNDO_CARDAPIO, ...(restaurante && vis.escuro ? { k: vis.escuro } : v.entrada?.escuro ? { k: v.entrada.escuro } : {}) },
         letra: vis.letra ?? 'slab',
+        ...(restaurante ? { estilo: 'restaurante' as const, tema: vis.tema ?? 'escuro' } : {}),
         ...(fid?.ativo && fid.compras > 0 && fid.premio.trim() ? { fid: { n: fid.compras, p: fid.premio.trim().slice(0, 80), m: fid.minimo } } : {}),
         whatsapp: normalizarWhatsapp(v.whatsapp) || normalizarWhatsapp(loja.telefone),
         instagram: normalizarInstagram(v.instagram),

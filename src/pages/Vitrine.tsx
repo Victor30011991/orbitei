@@ -28,6 +28,7 @@ import { Icon } from '../ui/icons';
 import { useNuvem } from '../nuvem/NuvemProvider';
 import { cfgOrcamento, contatosLoja, dadosPix } from '../core/orcamentos';
 import { logoSrc } from '../ui/logo';
+import { PALETAS } from '../core/entrada';
 import { EntradaEditor } from '../components/EntradaEditor';
 import LinksCurtos from '../components/LinksCurtos';
 
@@ -115,6 +116,7 @@ export default function Vitrine() {
     (Object.keys(n) as (keyof VisualCardapio)[]).forEach((k) => n[k] === undefined && delete n[k]);
     set({ visual: Object.keys(n).length ? n : undefined });
   };
+  const restaurante = visual.estilo === 'restaurante';
   const CORES_VISUAL: { k: 'fundo' | 'principal' | 'destaque' | 'papel'; nome: string; dica: string; padrao: string }[] = [
     { k: 'fundo', nome: 'Fundo da página', dica: 'Atrás de tudo. Claro e neutro deixa os produtos aparecerem.', padrao: FUNDO_CARDAPIO },
     { k: 'principal', nome: 'Cor principal', dica: 'Botões, preços, carrinho e o nome da loja.', padrao: coresLoja.primaria },
@@ -192,9 +194,45 @@ export default function Vitrine() {
                 </Button>
               )}
             </div>
+            <Field label="Estilo do catálogo" hint={restaurante ? 'Cartões com foto, destaque grande e tema escuro ou claro. Bom para lanchonete, hamburgueria e restaurante.' : 'Lista com preço por 100 g ou por unidade. Bom para empório, mercearia e loja a granel.'}>
+              {(id) => (
+                <select id={id} value={restaurante ? 'restaurante' : 'emporio'} onChange={(e) => setVisual({ estilo: e.target.value === 'restaurante' ? 'restaurante' : undefined })}>
+                  <option value="emporio">Empório</option>
+                  <option value="restaurante">Restaurante</option>
+                </select>
+              )}
+            </Field>
+            {restaurante && (
+              <>
+                <Field label="Tema">
+                  {(id) => (
+                    <select id={id} value={visual.tema ?? 'escuro'} onChange={(e) => setVisual({ tema: e.target.value === 'claro' ? 'claro' : undefined })}>
+                      <option value="escuro">Escuro</option>
+                      <option value="claro">Claro</option>
+                    </select>
+                  )}
+                </Field>
+                <p className="muted small">Par de cores: no tema escuro a primeira cor pinta o destaque e a segunda os botões; no claro, o contrário.</p>
+                <div className="en-paletas" role="radiogroup" aria-label="Par de cores">
+                  {PALETAS.map((p) => {
+                    const on = (visual.principal ?? coresLoja.primaria) === p.primaria && (visual.destaque ?? coresLoja.destaque) === p.destaque;
+                    return (
+                      <button key={p.nome} type="button" role="radio" aria-checked={on} className={on ? 'on' : ''} onClick={() => setVisual({ principal: p.primaria, destaque: p.destaque, papel: p.fundo, escuro: p.escuro })}>
+                        <span className="en-bolas" aria-hidden>
+                          {[p.primaria, p.destaque, p.fundo, p.escuro].map((c) => (
+                            <i key={c} style={{ background: c }} />
+                          ))}
+                        </span>
+                        {p.nome}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
             <p className="muted small">Cada cor muda o catálogo e o cartão de visitas na hora, na prévia ao lado. Sem escolher, valem as cores da Minha loja e o fundo claro.</p>
             <div className="vit-cores">
-              {CORES_VISUAL.map((c) => {
+              {CORES_VISUAL.filter((c) => !(restaurante && c.k === 'fundo')).map((c) => {
                 const atual = visual[c.k] ?? c.padrao;
                 return (
                   <div key={c.k} className="vit-cor">
@@ -223,7 +261,7 @@ export default function Vitrine() {
                 );
               })}
             </div>
-            <Field label="Letra dos títulos">
+            {!restaurante && <Field label="Letra dos títulos">
               {(id) => (
                 <select id={id} value={visual.letra ?? 'slab'} onChange={(e) => setVisual({ letra: e.target.value as VisualCardapio['letra'] })}>
                   {LETRAS_CARDAPIO.map((l) => (
@@ -233,7 +271,7 @@ export default function Vitrine() {
                   ))}
                 </select>
               )}
-            </Field>
+            </Field>}
             <p className="muted small">A cor da bolinha de cada produto (quando ele não tem foto) se escolhe no cadastro do produto, em “Catálogo e promoção”.</p>
           </section>
 

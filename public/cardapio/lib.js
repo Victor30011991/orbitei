@@ -257,6 +257,102 @@
     return { aberto: false, texto: 'Fechado no momento' };
   }
 
+  // ---------- modo restaurante ----------
+  /** horário "HH:MM" (como o sistema publica). Outra coisa = null. */
+  function hm(h) { var m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(h || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+  /** Dia válido: [abre, fecha] com as duas horas certas e diferentes. Fecha antes de abrir = vira a noite (18h às 2h). */
+  function janela(x) { if (!Array.isArray(x)) return null; var a = hm(x[0]), f = hm(x[1]); return a == null || f == null || a === f ? null : { a: a, f: f, noite: f < a, fecha: x[1], abre: x[0] }; }
+  /**
+   * Aberto ou fechado agora, em texto curto para o topo do cardápio ("Aberto até 23h").
+   * horarios: 7 dias (domingo = 0), cada um [abre, fecha] ou null. Sem horários (ou nenhum dia válido) = null: a tela esconde o status.
+   * Entende horário que passa da meia-noite (sexta 18h às 2h vale até 2h de sábado).
+   */
+  function statusRestaurante(horarios, agora) {
+    if (!Array.isArray(horarios) || horarios.length !== 7) return null;
+    var js = horarios.map(janela);
+    if (!js.some(Boolean)) return null;
+    var d = agora.getDay(), min = agora.getHours() * 60 + agora.getMinutes();
+    var ontem = js[(d + 6) % 7], hoje = js[d];
+    if (ontem && ontem.noite && min < ontem.f) return { aberto: true, texto: 'Aberto até ' + fmtHora(ontem.fecha) };
+    if (hoje && min >= hoje.a && (hoje.noite || min < hoje.f)) return { aberto: true, texto: 'Aberto até ' + fmtHora(hoje.fecha) };
+    if (hoje && min < hoje.a) return { aberto: false, texto: 'Fechado · abre às ' + fmtHora(hoje.abre) };
+    for (var k = 1; k <= 7; k++) {
+      var x = js[(d + k) % 7];
+      if (x) return { aberto: false, texto: 'Fechado · abre ' + (k === 1 ? 'amanhã' : k === 7 ? (DIAS[d] === 'sábado' || DIAS[d] === 'domingo' ? 'no próximo ' : 'na próxima ') + DIAS[d] : DIAS[(d + k) % 7]) + ' às ' + fmtHora(x.abre) };
+    }
+    return null;
+  }
+
+  function corRgb(hex) { var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return null; var n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function rgbHex(c) { return '#' + c.map(function (v) { var x = Math.max(0, Math.min(255, Math.round(v))).toString(16); return x.length < 2 ? '0' + x : x; }).join('').toUpperCase(); }
+  function misturar(a, b, t) { var x = corRgb(a), y = corRgb(b); return rgbHex(x.map(function (v, i) { return v + (y[i] - v) * t; })); }
+  function luminancia(hex) {
+    var c = corRgb(hex); if (!c) return 0;
+    var a = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  }
+  /** Contraste WCAG entre duas cores (1 a 21). */
+  function contraste(a, b) { var x = luminancia(a), y = luminancia(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  /** A cor mais parecida com `cor` que tem pelo menos `alvo` de contraste com `fundo` (escurece ou clareia aos poucos). */
+  function ajustarContraste(cor, fundo, alvo) {
+    if (contraste(cor, fundo) >= alvo) return cor;
+    var rumo = luminancia(fundo) > 0.18 ? '#000000' : '#FFFFFF';
+    for (var t = 0.05; t <= 1.0001; t += 0.05) { var c = misturar(cor, rumo, t); if (contraste(c, fundo) >= alvo) return c; }
+    return rumo;
+  }
+  /** Texto por cima de uma cor cheia: o claro ou o escuro do tema, o que contrastar mais. */
+  function textoSobre(fundo, claro, escuro) { return contraste(fundo, claro) >= contraste(fundo, escuro) ? claro : escuro; }
+  /** Fundo cheio com texto legível (AA): se nenhum dos dois textos passar, a cor do fundo é escurecida/clareada. */
+  function cheio(cor, claro, escuro) {
+    var t = textoSobre(cor, claro, escuro), c = cor;
+    for (var i = 0; i < 20 && contraste(c, t) < 4.5; i++) c = misturar(c, t === claro ? '#000000' : '#FFFFFF', 0.06);
+    return { cor: c, texto: t };
+  }
+
+  /**
+   * Cores do modo restaurante a partir do par da loja (p = primária, d = secundária, f = papel, k = escuro).
+   * Escuro: fundo escuro, destaque na primária e botões na secundária. Claro: o contrário.
+   * Todo texto sai com contraste AA (4,5) sobre o fundo em que aparece.
+   */
+  function temaRestaurante(cores, tema) {
+    cores = cores || {};
+    var p = corRgb(cores.p) ? rgbHex(corRgb(cores.p)) : '#C8231C';
+    var d = corRgb(cores.d) ? rgbHex(corRgb(cores.d)) : '#F3B229';
+    var papel = corRgb(cores.f) && luminancia(cores.f) > 0.72 ? rgbHex(corRgb(cores.f)) : '#F6EEDD';
+    var noite = corRgb(cores.k) && luminancia(cores.k) < 0.03 ? rgbHex(corRgb(cores.k)) : misturar(p, '#000000', 0.86);
+    var escuro = tema !== 'claro';
+    var bg = escuro ? noite : papel;
+    // no escuro, as superfícies puxam um pouco da primária (fica quente, não cinza)
+    var sup = escuro ? misturar(misturar(bg, p, 0.08), '#FFFFFF', 0.05) : misturar(bg, '#FFFFFF', 0.8);
+    var sup2 = escuro ? misturar(misturar(bg, p, 0.12), '#FFFFFF', 0.11) : misturar(bg, '#000000', 0.08);
+    var linha = escuro ? misturar(misturar(bg, p, 0.1), '#FFFFFF', 0.17) : misturar(bg, '#000000', 0.14);
+    var tinta = escuro ? papel : noite;
+    var tintaClara = papel, tintaEscura = noite;
+    // o texto também aparece nos cartões e nas bolinhas (sup2): confere contra a superfície mais difícil
+    var texto = ajustarContraste(tinta, sup2, 7);
+    var texto2 = ajustarContraste(misturar(texto, bg, 0.32), sup2, 4.5);
+    var acao = cheio(escuro ? d : p, tintaClara, tintaEscura);
+    var dest = cheio(escuro ? p : d, tintaClara, tintaEscura);
+    var ok = ajustarContraste(escuro ? '#6CCB8F' : '#2F7D4F', sup2, 4.5);
+    var fechado = ajustarContraste(escuro ? '#E79A8C' : '#A3261A', sup2, 4.5);
+    var faixa = cheio(p, tintaClara, tintaEscura);
+    return {
+      escuro: escuro,
+      v: {
+        '--r-bg': bg, '--r-sup': sup, '--r-sup2': sup2, '--r-linha': linha,
+        '--r-texto': texto, '--r-texto2': texto2,
+        '--r-acao': acao.cor, '--r-acao-t': acao.texto,
+        '--r-dest': dest.cor, '--r-dest-t': dest.texto,
+        // selo e botão dentro do destaque: a outra cor do par
+        '--r-selo': acao.cor, '--r-selo-t': acao.texto,
+        '--r-faixa': faixa.cor, '--r-papel': papel,
+        '--r-ok': ok, '--r-fechado': fechado,
+        // cor de link/preço sobre o fundo (texto colorido)
+        '--r-acao-tx': ajustarContraste(acao.cor, sup2, 4.5),
+      },
+    };
+  }
+
   function urlWhatsapp(numero, texto) {
     return 'https://wa.me/' + String(numero).replace(/\D/g, '') + '?text=' + encodeURIComponent(texto);
   }
@@ -283,6 +379,10 @@
     pixCopiaECola: pixCopiaECola,
     statusHorario: statusHorario,
     fmtHora: fmtHora,
+    statusRestaurante: statusRestaurante,
+    temaRestaurante: temaRestaurante,
+    contraste: contraste,
+    ajustarContraste: ajustarContraste,
     PAGAMENTOS: PAGAMENTOS,
     ROTULO_ORIGEM: ROTULO_ORIGEM,
   };
