@@ -1,0 +1,45 @@
+[
+  {
+    "nome": "Hambúrgueres Artesanais",
+    "id": "hamburgueres-artesanais",
+    "itens": [
+      { "id": 2, "nome": "Smash Duplo", "descricao": "Pão, 2 carnes 80g e queijo.", "preco": 24.99, "imagem": "smash_duplo.jpeg", "destaque": false, "badge": "", "ordem": 1 },
+      { "id": 1, "nome": "Smash Original", "descricao": "Pão, carne 80g e queijo.", "preco": 18.99, "imagem": "smash_original.jpeg", "destaque": true, "badge": "Mais pedido", "ordem": 0,
+        "grupos": [ { "nome": "Ponto da carne", "min": 1, "max": 1, "opcoes": [ { "nome": "Ao ponto", "preco": 0 }, { "nome": "Bem passada", "preco": 0, "disponivel": false } ] } ],
+        "remover": ["Cebola", "Tomate"] },
+      { "id": 8, "nome": "Calabresa Básico", "descricao": "Pão, calabresa e queijo.", "preco": 15, "imagem": "https://exemplo.com/fotos/calabresa.jpeg", "destaque": false, "badge": "", "ordem": 2, "usa_adicionais": "nao", "disponivel": false }
+    ]
+  },
+  {
+    "nome": "Combos",
+    "id": "combos-e-familia",
+    "itens": [
+      { "id": 9, "nome": "Combo Econômico Individual", "descricao": "1 Smash Original + batata frita + refrigerante lata.", "preco": 31.99, "imagem": "combo_economico_smash.jpeg", "destaque": false, "badge": "", "ordem": 0 },
+      { "id": 20, "nome": "Combo Premium Família", "descricao": "4 Smash Duplo + Batata Frita + refrigerante 1L.", "preco": 154.9, "destaque": false, "badge": "", "ordem": 1 }
+    ]
+  },
+  {
+    "nome": "Acompanhamentos",
+    "id": "acompanhamentos",
+    "itens": [
+      { "id": 21, "nome": "Batata Frita", "descricao": "Batata frita com molho da casa.", "preco": 11.99, "destaque": false, "badge": "", "ordem": 0 }
+    ]
+  },
+  {
+    "nome": "Bebidas",
+    "id": "bebidas",
+    "itens": [
+      { "id": 25, "nome": "Coca-Cola Lata", "descricao": "Lata 350ml.", "preco": 7, "imagem": "cocalata.png", "ordem": 0 },
+      { "id": 28, "nome": "Pepsi 1L", "preco": "9,00", "imagem": "pepsi_1l.jpg", "ordem": 1, "ativo": false }
+    ]
+  },
+  {
+    "nome": "Adicionais e Opções",
+    "id": "adicionais-extras",
+    "itens": [
+      { "id": 29, "nome": "Requeijão", "preco": 4, "ordem": 0 },
+      { "id": 31, "nome": "Bacon", "preco": 4, "ordem": 1, "max": 2, "disponivel": false },
+      { "id": 33, "nome": "Molho Barbecue", "preco": 2.5, "ordem": 2, "ativo": false }
+    ]
+  }
+]

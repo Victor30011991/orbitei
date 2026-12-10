@@ -17,6 +17,7 @@ import { type NotaLida } from '../core/nota';
 import { notaDoArquivo } from '../import/notaArquivo';
 import { lancarNota } from './Lotes';
 import { formatBRL } from '../core/money';
+import ImportarJottaV from '../components/ImportarJottaV';
 
 interface Loaded {
   nome: string;
@@ -325,6 +326,8 @@ export default function Importar() {
       )}
 
       {erro && <Notice tone="bad">{erro}</Notice>}
+
+      {!arq && <ImportarJottaV />}
 
       {arq && (
         <>

@@ -785,6 +785,8 @@ export interface ConfigPostaAi {
 }
 
 export interface Settings {
+  /** dados de restaurante que o Orbitei ainda não usa (vindos da importação do JottaV): adicionais, combos, bairros… */
+  restaurante?: ExtrasRestaurante;
   balanca?: ConfigBalanca;
   /** Posta Aí: estilos salvos, ideias já postadas */
   postaAi?: ConfigPostaAi;
@@ -856,4 +858,129 @@ export interface ImportRecord {
   categoriasAdicionadas: string[];
   quando: number;
   resumo: string;
+}
+
+/* ── Modo Restaurante (Fase 2): guardado na importação, ainda não usado pelo catálogo ── */
+
+/** Opção de um grupo (ex.: "Coca-Cola Lata" em "Escolha o refrigerante"). Preço extra em centavos. */
+export interface OpcaoRestaurante {
+  nome: string;
+  preco: number;
+  disponivel: boolean;
+}
+
+/** Grupo de escolha de um item, com mínimo e máximo de opções. */
+export interface GrupoRestaurante {
+  nome: string;
+  min: number;
+  max: number;
+  opcoes: OpcaoRestaurante[];
+}
+
+/** Adicional cobrado à parte (bacon, queijo…). Preço em centavos; max = quantas vezes por item. */
+export interface AdicionalRestaurante {
+  id: string;
+  nome: string;
+  preco: number;
+  max: number;
+  ativo: boolean;
+  disponivel: boolean;
+}
+
+/** Opções de montagem de um produto: grupos, "retirar ingrediente" e se aceita os adicionais. */
+export interface OpcoesItemRestaurante {
+  produtoId: string;
+  grupos: GrupoRestaurante[];
+  remover: string[];
+  usaAdicionais: boolean;
+}
+
+/** Combo pronto (produto com preço próprio) e o que vem nele, lido da descrição. */
+export interface ComboRestaurante {
+  produtoId: string;
+  nome: string;
+  preco: number;
+  partes: { qtd: number; nome: string; produtoId?: string }[];
+}
+
+/** "Monte o seu" (ex.: Monte sua Batata): um produto base e os adicionais que o cliente escolhe. */
+export interface MonteSeuRestaurante {
+  nome: string;
+  ativo: boolean;
+  baseId: string | null;
+  adicionais: string[];
+}
+
+/** Taxa de entrega por bairro, em centavos. */
+export interface BairroRestaurante {
+  nome: string;
+  taxa: number;
+  ativo: boolean;
+}
+
+/** "Combine e ganhe": desconto (%) ao escolher itens de categorias diferentes. */
+export interface CombineRestaurante {
+  ativo: boolean;
+  desconto: number;
+  categorias: string[];
+}
+
+export interface TurnoRestaurante {
+  abre: string;
+  fecha: string;
+}
+
+/** Horário completo (com 2º turno e pausa), domingo = 0. */
+export interface FuncionamentoRestaurante {
+  usarHorario: boolean;
+  pausa: boolean;
+  mensagemPausa: string;
+  aceitaForaHorario: boolean;
+  dias: TurnoRestaurante[][];
+}
+
+export interface PromocaoRestaurante {
+  ativa: boolean;
+  titulo: string;
+  /** % */
+  desconto: number;
+  categorias: string[];
+  tipo: string;
+  horarioInicio: string;
+  horarioFim: string;
+  dataInicio: string;
+  dataFim: string;
+}
+
+/** Foto de origem: endereço completo e se era um caminho relativo do site antigo. */
+export interface FotoRestaurante {
+  produtoId: string;
+  url: string;
+  relativa: boolean;
+}
+
+export interface ExtrasRestaurante {
+  origem: 'jottav';
+  /** ISO */
+  importadoEm: string;
+  adicionais: AdicionalRestaurante[];
+  opcoes: OpcoesItemRestaurante[];
+  combos: ComboRestaurante[];
+  monteSeu: MonteSeuRestaurante[];
+  bairros: BairroRestaurante[];
+  entrega: {
+    modo: 'combinar' | 'fixa' | 'bairro';
+    outroBairro: 'combinar' | 'nao-entrega';
+    minimoSoEntrega: boolean;
+    aviso: string;
+  };
+  combine: CombineRestaurante | null;
+  funcionamento: FuncionamentoRestaurante | null;
+  promocao: PromocaoRestaurante | null;
+  fotos: FotoRestaurante[];
+  logo: { url: string; relativa: boolean } | null;
+  /** produtos em destaque no carrossel e o selo de cada um */
+  destaques: { produtoId: string; selo: string }[];
+  /** textos da mensagem do pedido no WhatsApp */
+  mensagem: Record<string, string>;
 }

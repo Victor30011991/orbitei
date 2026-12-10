@@ -273,6 +273,8 @@ function lerConfig(raw: unknown): Settings {
   if (imagens?.length) cfg.imagens = imagens;
   const compras = lerCompras(raw.compras);
   if (compras) cfg.compras = compras;
+  // extras de restaurante da importação do JottaV (gravados por este sistema)
+  if (isObj(raw.restaurante) && raw.restaurante.origem === 'jottav') cfg.restaurante = raw.restaurante as unknown as Settings['restaurante'];
   // forma de pagamento que não existe mais (ex.: parcela removida) volta para o crédito à vista
   if (!paymentOptions(cfg).some((p) => p.id === cfg.pagamentoBase)) cfg.pagamentoBase = 'credito_vista';
   return cfg;

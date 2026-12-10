@@ -1,0 +1,61 @@
+{
+  "negocio": {
+    "nome": "Lanchonete Exemplo",
+    "slogan": "Hambúrguer artesanal de teste",
+    "logo": "imagens/logo_exemplo.png",
+    "whatsapp": "5500900000000",
+    "instagram": "https://www.instagram.com/lanchonete_exemplo/",
+    "cidade": "Cidade Exemplo",
+    "estado": "PI"
+  },
+  "github": { "owner": "dono-falso", "repo": "repo-falso", "token": "TOKEN-FALSO-DE-TESTE" },
+  "admin": { "senha_hash": "HASH-FALSO-DE-TESTE", "senha": "SENHA-FALSA-DE-TESTE" },
+  "landing": {
+    "cor_esquerda": "#950606",
+    "botoes": [
+      { "tipo": "instagram", "texto": "Instagram", "link": "https://www.instagram.com/lanchonete_exemplo/", "ativo": true },
+      { "tipo": "whatsapp", "texto": "WhatsApp", "link": "https://wa.me/5500900000000", "ativo": true },
+      { "tipo": "cardapio", "texto": "Cardápio", "link": "cardapio.html", "ativo": true }
+    ]
+  },
+  "pagamento": [
+    { "valor": "pix", "label": "PIX", "ativo": true },
+    { "valor": "cartao_debito", "label": "Cartão de Débito", "ativo": false },
+    { "valor": "cartao_credito", "label": "Cartão de Crédito", "ativo": false },
+    { "valor": "dinheiro", "label": "Dinheiro", "ativo": true }
+  ],
+  "whatsapp_msg": { "header": "PEDIDO - EXEMPLO", "label_total": "TOTAL DO PEDIDO:", "numero": "5500900000000" },
+  "funcionamento": {
+    "usar_horario": true,
+    "pausa_manual": false,
+    "mensagem_pausa": "",
+    "aceita_fora_horario": false,
+    "dias": {
+      "5": [{ "abre": "18:00", "fecha": "23:00" }],
+      "6": [{ "abre": "11:00", "fecha": "14:00" }, { "abre": "18:00", "fecha": "01:00" }]
+    }
+  },
+  "entrega": {
+    "entrega": true,
+    "retirada": true,
+    "modo_taxa": "bairro",
+    "taxa_fixa": 0,
+    "bairros": [
+      { "nome": "Centro", "taxa": 5, "ativo": true },
+      { "nome": "Bairro Novo", "taxa": 7.5, "ativo": false },
+      { "nome": "", "taxa": 3 }
+    ],
+    "bairro_nao_listado": "nao_entrega",
+    "gratis_acima": 100,
+    "pedido_minimo": 25,
+    "minimo_so_entrega": true,
+    "aviso_taxa": "Taxa confirmada pelo WhatsApp."
+  },
+  "batata": { "ativo": true },
+  "promocao": {
+    "ativa": false, "titulo": "Promoção do Dia", "desconto": 20, "categorias": ["bebidas"],
+    "validade": { "tipo": "horario", "horario_inicio": "11:00", "horario_fim": "14:00", "data_inicio": "", "data_fim": "" }
+  },
+  "combo": { "ativo": true, "desconto": 15, "categorias": ["hamburgueres-artesanais", "bebidas"] },
+  "combo_desconto": 10
+}
