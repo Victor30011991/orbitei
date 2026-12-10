@@ -25,6 +25,7 @@ import type { BotaoCartao, HorarioDia, Product, TipoBotao, Vitrine as VitrineCfg
 import { LOGO_COLORS } from '../core/defaults';
 import { botoesPadrao, linkBotao, novoBotao, TIPOS_BOTAO } from '../core/vitrine';
 import { Icon } from '../ui/icons';
+import { Link } from 'react-router-dom';
 import { useNuvem } from '../nuvem/NuvemProvider';
 import { cfgOrcamento, contatosLoja, dadosPix } from '../core/orcamentos';
 import { logoSrc } from '../ui/logo';
@@ -84,6 +85,13 @@ export default function Vitrine() {
 
   const naNuvem = useNuvem().fase === 'conectado';
   const resultado = useMemo(() => montarCardapio(lista, loja, loja.logo, new Date(), { vendas: state.config.vendas, lotes: state.config.lotes, pix: dadosPix(cfgOrcamento(state.config.orcamentoCfg)), fidelidade: state.config.fidelidade }), [lista, loja, state.config.vendas, state.config.lotes, state.config.orcamentoCfg, state.config.fidelidade]);
+  // loja sem produtos: a prévia mostra produtos de exemplo (só aqui, nunca no catálogo publicado)
+  const semProdutos = lista.produtos.length === 0;
+  const estiloRestaurante = v.visual?.estilo === 'restaurante';
+  const previa = useMemo(
+    () => (semProdutos ? montarCardapio({ ...lista, produtos: exemplos(estiloRestaurante) }, loja, loja.logo, new Date(), {}).arquivo : resultado.arquivo),
+    [semProdutos, estiloRestaurante, lista, loja, resultado],
+  );
 
   // ---------- prévia: a própria página do cliente, dentro de um quadro ----------
   const frame = useRef<HTMLIFrameElement>(null);
@@ -96,8 +104,8 @@ export default function Vitrine() {
     return () => window.removeEventListener('message', h);
   }, []);
   useEffect(() => {
-    if (pronto) frame.current?.contentWindow?.postMessage({ tipo: 'cardapio-previa', dados: resultado.arquivo }, window.location.origin);
-  }, [pronto, resultado]);
+    if (pronto) frame.current?.contentWindow?.postMessage({ tipo: 'cardapio-previa', dados: previa }, window.location.origin);
+  }, [pronto, previa]);
   const [telaPrev, setTelaPrev] = useState<'' | 'loja' | 'fidelidade'>('');
   function verNaPrevia(t: '' | 'loja' | 'fidelidade') {
     setTelaPrev(t);
@@ -163,12 +171,6 @@ export default function Vitrine() {
     }
   }
 
-  function baixar() {
-    if (resultado.total === 0) return toast('Nenhum produto pode entrar no catálogo ainda. Veja os avisos abaixo.', 'erro');
-    downloadBlob(new Blob([JSON.stringify(resultado.arquivo)], { type: 'application/json' }), 'cardapio.json', 'application/json');
-    toast('Arquivo cardapio.json baixado. Agora envie para o GitHub (passo a passo abaixo).');
-  }
-
   const wa = normalizarWhatsapp(v.whatsapp) || normalizarWhatsapp(loja.telefone);
   const erroWa = v.whatsapp.trim() && !normalizarWhatsapp(v.whatsapp) ? 'Número incompleto. Use DDD + número, ex.: (86) 99999-9999.' : null;
   const erroIg = v.instagram.trim() && !normalizarInstagram(v.instagram) ? 'Não entendi. Use @usuario ou o endereço do perfil.' : null;
@@ -186,14 +188,7 @@ export default function Vitrine() {
       <div className="vit-grid">
         <div className="vit-forms">
           <section className="card">
-            <div className="card-head">
-              <h2>Aparência do catálogo</h2>
-              {v.visual && (
-                <Button variant="ghost" onClick={() => set({ visual: undefined })}>
-                  Voltar ao padrão
-                </Button>
-              )}
-            </div>
+            <h2>Aparência do catálogo</h2>
             <Field label="Estilo do catálogo" hint={restaurante ? 'Cartões com foto, destaque grande e tema escuro ou claro. Bom para lanchonete, hamburgueria e restaurante.' : 'Lista com preço por 100 g ou por unidade. Bom para empório, mercearia e loja a granel.'}>
               {(id) => (
                 <select id={id} value={restaurante ? 'restaurante' : 'emporio'} onChange={(e) => setVisual({ estilo: e.target.value === 'restaurante' ? 'restaurante' : undefined })}>
@@ -273,13 +268,20 @@ export default function Vitrine() {
               )}
             </Field>}
             <p className="muted small">A cor da bolinha de cada produto (quando ele não tem foto) se escolhe no cadastro do produto, em “Catálogo e promoção”.</p>
+            {v.visual && (
+              <div className="vit-padrao">
+                <Button variant="secondary" icon="undo" onClick={() => set({ visual: undefined })}>
+                  Voltar à aparência padrão
+                </Button>
+              </div>
+            )}
           </section>
 
           <section className="card">
             <h2>Cartão de visita e links</h2>
             <div className="form-grid">
               <Field label="Frase da loja" className="span-2" hint="Aparece abaixo do nome. Vazio = usa as “Informações adicionais” da Minha loja.">
-                {(id) => <input id={id} value={v.slogan} onChange={(e) => set({ slogan: e.target.value })} placeholder={loja.informacoes || 'Ex.: Produtos naturais e especiarias'} maxLength={90} />}
+                {(id) => <input id={id} value={v.slogan} onChange={(e) => set({ slogan: e.target.value })} placeholder={loja.informacoes || 'Ex.: Feito com carinho, todo dia'} maxLength={90} />}
               </Field>
               <Field label="WhatsApp de vendas" className="span-2" erro={erroWa} hint={wa ? `Os pedidos chegam em +${wa}.` : 'É para este número que o pedido do cliente é enviado.'}>
                 {(id) => <input id={id} value={v.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} inputMode="tel" placeholder={loja.telefone || '(86) 99999-9999'} />}
@@ -295,14 +297,7 @@ export default function Vitrine() {
           </section>
 
           <section className="card">
-            <div className="card-head">
-              <h2>Botões do cartão</h2>
-              {v.botoes && (
-                <Button variant="ghost" onClick={() => set({ botoes: undefined })}>
-                  Voltar ao padrão
-                </Button>
-              )}
-            </div>
+            <h2>Botões do cartão</h2>
             <p className="muted small">Escolha quais botões aparecem, o texto de cada um e a ordem. Botão sem link válido não aparece.</p>
             <ul className="vit-botoes">
               {botoes.map((b, i) => {
@@ -348,6 +343,13 @@ export default function Vitrine() {
                 Adicionar botão
               </Button>
             </div>
+            {v.botoes && (
+              <div className="vit-padrao">
+                <Button variant="ghost" icon="undo" onClick={() => set({ botoes: undefined })}>
+                  Voltar aos botões padrão
+                </Button>
+              </div>
+            )}
           </section>
 
           <section className="card">
@@ -632,26 +634,9 @@ export default function Vitrine() {
                 O catálogo <strong>se atualiza sozinho</strong>: mudou preço, estoque ou ocultou um item, em poucos segundos o cliente já vê. Só vão para lá nome, categoria e preço; os custos ficam protegidos.
               </Notice>
             ) : (
-              <>
-                <Notice tone="warn">
-                  Para o catálogo se atualizar sozinho, clique em <strong>Entrar na nuvem</strong> (no menu) com o e-mail da loja. Sem a nuvem, é preciso baixar o arquivo e enviar ao GitHub a cada mudança. Nunca envie o Excel nem o backup .txt: eles têm os seus custos.
-                </Notice>
-                <details className="vit-manual">
-                  <summary>Publicar sem a nuvem (arquivo manual)</summary>
-                  <ol className="vit-passos">
-                    <li>
-                      Baixe o arquivo do catálogo: <Button icon="download" onClick={baixar} disabled={resultado.total === 0}>Baixar cardapio.json</Button>
-                    </li>
-                    <li>
-                      No GitHub, abra o repositório, depois as pastas <code>public</code> e <code>cardapio</code>.
-                    </li>
-                    <li>
-                      Clique em <strong>Add file → Upload files</strong>, arraste o <code>cardapio.json</code> e confirme em <strong>Commit changes</strong>.
-                    </li>
-                    <li>Espere cerca de 1 minuto (a aba Actions fica verde).</li>
-                  </ol>
-                </details>
-              </>
+              <Notice tone="warn">
+                O catálogo é publicado pela nuvem. Toque em <strong>Entrar na nuvem</strong> (no menu) com a conta Google da loja: a partir daí, cada mudança chega ao cliente em poucos segundos.
+              </Notice>
             )}
             <LinksCurtos />
             <h3 className="vit-sub">Links completos</h3>
@@ -688,6 +673,16 @@ export default function Vitrine() {
               </button>
             ))}
           </div>
+          {semProdutos && (
+            <div className="vit-exemplo">
+              <p>
+                <strong>Prévia com produtos de exemplo.</strong> Eles não aparecem para o cliente.
+              </p>
+              <Link className="btn btn-secondary" to="/produtos">
+                <Icon name="plus" /> Cadastrar produtos
+              </Link>
+            </div>
+          )}
           <div className="vit-phone">
             <iframe ref={frame} title="Prévia da página do cliente" src={`${import.meta.env.BASE_URL}cardapio/?preview=1`} />
           </div>
@@ -698,4 +693,33 @@ export default function Vitrine() {
       <EntradaEditor cardapio={resultado.arquivo} />
     </div>
   );
+}
+
+/** Produtos de exemplo, só para a prévia de uma loja ainda sem produtos. */
+function exemplos(restaurante: boolean): Product[] {
+  const base = { custo: null, custosAdicionais: 0, observacoes: '', estoque: null };
+  const lista: [string, string, number][] = restaurante
+    ? [
+        ['Lanche da casa', 'Lanches', 2890],
+        ['Lanche duplo', 'Lanches', 3490],
+        ['Porção de batata', 'Porções', 2200],
+        ['Suco natural', 'Bebidas', 950],
+        ['Refrigerante lata', 'Bebidas', 600],
+      ]
+    : [
+        ['Produto exemplo 1', 'Categoria A', 3990],
+        ['Produto exemplo 2', 'Categoria A', 5490],
+        ['Produto exemplo 3', 'Categoria B', 2990],
+        ['Produto exemplo 4', 'Categoria B', 7200],
+      ];
+  return lista.map(([nome, categoria, venda], i) => ({
+    ...base,
+    id: `exemplo-${i}`,
+    nome,
+    categoria,
+    venda,
+    unidade: restaurante ? 'un' : 'kg',
+    propQtd: restaurante ? null : 100,
+    propUnidade: restaurante ? null : 'g',
+  }));
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../state/store';
 import { useFeedback } from '../ui/feedback';
 import { Button, Notice } from '../ui/ui';
@@ -33,16 +33,27 @@ export default function ImportarJottaV() {
         else if (tipo === 'config') config = dados;
       }
       if (!cardapio) throw new Error('Faltou o cardapio.json. Escolha o cardapio.json (e, se quiser, o config.json junto).');
+      const nomesLidos = Array.from(files).slice(0, 2).map((f) => f.name.trim()).filter(Boolean);
+      setNomes(nomesLidos.length ? nomesLidos.join(' e ') : 'cardapio.json');
       setRes(importarJottaV(cardapio, config));
-      setNomes(Array.from(files).map((f) => f.name).join(' e '));
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível ler o arquivo.');
     }
   }
 
+  // quantos produtos entrariam agora (o mesmo arquivo de novo não traz nada)
+  const novos = useMemo(
+    () => (res ? aplicarJottaV({ produtos: state.lista.produtos, categorias: state.lista.categorias, loja: state.loja }, res).registro.adicionados.length : 0),
+    [res, state.lista.produtos, state.lista.categorias, state.loja],
+  );
+
   async function aplicar() {
     if (!res) return;
     const a = aplicarJottaV({ produtos: state.lista.produtos, categorias: state.lista.categorias, loja: state.loja }, res);
+    if (a.registro.adicionados.length === 0) {
+      toast('Nada novo para importar: todos os produtos deste arquivo já estão na lista.', 'info');
+      return;
+    }
     const ok = await confirm({
       titulo: 'Aplicar a importação do JottaV?',
       mensagem: (
@@ -93,8 +104,13 @@ export default function ImportarJottaV() {
       {res && (
         <>
           <p className="small">
-            Prévia de <strong>{nomes}</strong>
+            Prévia do arquivo <strong>{nomes}</strong>
           </p>
+          {novos === 0 && (
+            <Notice tone="info">
+              <strong>Nada novo para importar.</strong> Todos os {res.produtos.length} produtos deste arquivo já estão na lista.
+            </Notice>
+          )}
           <div className="tiles">
             {tiles.map(([label, valor]) => (
               <div key={label} className="tile">
@@ -109,12 +125,14 @@ export default function ImportarJottaV() {
             ))}
           </ul>
           <div className="row-gap">
-            <Button variant="ghost" onClick={() => setRes(null)}>
-              Cancelar
+            <Button variant={novos === 0 ? 'secondary' : 'ghost'} onClick={() => setRes(null)}>
+              {novos === 0 ? 'Fechar prévia' : 'Cancelar'}
             </Button>
-            <Button icon="check" onClick={aplicar}>
-              Aplicar importação
-            </Button>
+            {novos > 0 && (
+              <Button icon="check" onClick={aplicar}>
+                Importar {novos} produto{novos === 1 ? '' : 's'}
+              </Button>
+            )}
           </div>
         </>
       )}

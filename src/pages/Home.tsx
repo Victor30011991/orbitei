@@ -21,7 +21,7 @@ export default function Home() {
         mensagem: (
           <>
             <p>
-              Vocês estão na nuvem: começar uma lista nova <strong>apaga os {total} produtos</strong> para todos os aparelhos, e o catálogo do cliente fica vazio.
+              A loja está na nuvem: começar uma lista nova <strong>apaga os {total} produtos</strong> em todos os aparelhos da equipe, e o catálogo do cliente fica vazio.
             </p>
             <p className="muted">Se quiser guardar uma cópia, salve em Excel antes. Dados da loja, custos, taxas e vendas continuam.</p>
           </>
@@ -57,7 +57,7 @@ export default function Home() {
           <span className="eyebrow">Sistema da loja</span>
           <h1>Do custo ao balcão, tudo num lugar.</h1>
           <p>
-            Preços com margem certa, estoque, vendas no PDV, pedidos do catálogo, orçamentos e relatórios. Funciona no computador e no celular, com os dados na nuvem para vocês dois. <a href="https://github.com/Victor30011991/sistem_marketing_place#manual-de-uso" target="_blank" rel="noopener noreferrer">Ver o manual de uso</a>.
+            Preços com margem certa, estoque, vendas no PDV, pedidos do catálogo, orçamentos e relatórios. Funciona no computador e no celular, com os dados na nuvem para toda a equipe da loja. <a href="https://github.com/Victor30011991/sistem_marketing_place#manual-de-uso" target="_blank" rel="noopener noreferrer">Ver o manual de uso</a>.
           </p>
         </div>
         <div className="hero-logo">
@@ -79,7 +79,7 @@ export default function Home() {
         <div>
           <h2>Como seus dados são guardados</h2>
           <p className="muted">
-            Com <strong>Entrar na nuvem</strong> (no menu), tudo fica salvo sozinho e aparece nos aparelhos dos dois. Sem a nuvem, o arquivo Excel é a base: salve antes de fechar (o sistema avisa). O <strong>Backup (.txt)</strong> guarda uma cópia de tudo, por segurança.
+            Com <strong>Entrar na nuvem</strong> (no menu), tudo fica salvo sozinho e aparece em todos os aparelhos da equipe. Sem a nuvem, o arquivo Excel é a base: salve antes de fechar (o sistema avisa). O <strong>Backup (.txt)</strong> guarda uma cópia de tudo, por segurança.
           </p>
         </div>
         <ol className="steps">
@@ -87,7 +87,7 @@ export default function Home() {
             <span>1</span>
             <div>
               <strong>Entre na nuvem</strong>
-              <small>Com o e-mail da loja: salva sozinho, nos dois aparelhos.</small>
+              <small>Com a conta Google da loja: salva sozinho, em todos os aparelhos.</small>
             </div>
           </li>
           <li>

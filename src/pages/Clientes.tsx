@@ -128,7 +128,7 @@ export default function Clientes() {
             </label>
             <Field label="Compras para ganhar">{(id) => <input id={id} type="number" min={2} max={50} value={fid.compras} onChange={(e) => mudarFid({ compras: Math.min(50, Math.max(2, Number(e.target.value) || 10)) })} />}</Field>
             <Field label="Compra mínima para contar" hint="Deixe em branco para contar qualquer compra.">{(id) => <MoneyInput id={id} value={fid.minimo || null} onChange={(v) => mudarFid({ minimo: v ?? 0 })} />}</Field>
-            <Field label="Prêmio" className="span-2">{(id) => <input id={id} value={fid.premio} onChange={(e) => mudarFid({ premio: e.target.value })} placeholder="Ex.: 100 g de tempero à escolha" />}</Field>
+            <Field label="Prêmio" className="span-2">{(id) => <input id={id} value={fid.premio} onChange={(e) => mudarFid({ premio: e.target.value })} placeholder="Ex.: um produto à escolha" />}</Field>
           </div>
         </details>
       </section>

@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import './equipe.css';
 import { useNuvem } from '../nuvem/NuvemProvider';
 import { useDocumentTitle, useFeedback } from '../ui/feedback';
-import { Button, Chip, Empty, Field, Notice, PageHeader } from '../ui/ui';
+import { Button, Empty, Field, Notice, PageHeader } from '../ui/ui';
 import { convidar, MAX_EQUIPE, membros, NOME_PAPEL, normalizarEmail, PAPEIS_CONVITE, podeGerir, problemaNoEmail, remover, trocarPapel, type Equipe as DadosEquipe, type Resultado } from '../core/equipe';
 import type { Acesso, Papel } from '../core/lojas';
 
-const PLANO: Record<Acesso['plano'], { texto: string; tom: 'ok' | 'info' | 'warn' | 'bad' }> = {
-  teste: { texto: 'Em teste', tom: 'info' },
+const PLANO: Record<Acesso['plano'], { texto: string; tom: 'ok' | 'marca' | 'warn' | 'bad' }> = {
+  teste: { texto: 'Em teste', tom: 'marca' },
   ativo: { texto: 'Ativa', tom: 'ok' },
   atrasado: { texto: 'Pagamento atrasado', tom: 'warn' },
   pausado: { texto: 'Pausada', tom: 'bad' },
@@ -16,12 +16,14 @@ const PLANO: Record<Acesso['plano'], { texto: string; tom: 'ok' | 'info' | 'warn
 export default function Equipe() {
   useDocumentTitle('Equipe');
   const { fase, email, loja, servico, recarregarLojas } = useNuvem();
-  const { toast, confirm } = useFeedback();
+  const { confirm } = useFeedback();
   const [acesso, setAcesso] = useState<Acesso | null>(loja);
   const [novo, setNovo] = useState('');
   const [papel, setPapel] = useState<Exclude<Papel, 'dono'>>('caixa');
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  // avisos ficam dentro da página (o aviso flutuante cobria o formulário de convite)
+  const [aviso, setAviso] = useState<{ texto: string; tom: 'ok' | 'bad' } | null>(null);
 
   // lê a equipe na hora (alguém pode ter mudado em outro aparelho)
   useEffect(() => {
@@ -57,21 +59,22 @@ export default function Equipe() {
   const aplicar = async (mudar: (a: DadosEquipe) => Resultado, sucesso: string): Promise<boolean> => {
     if (!servico) return false;
     setSalvando(true);
+    setAviso(null);
     try {
       const atual = (await servico.lerAcesso(acesso.id)) ?? acesso;
       const r = mudar(atual);
       if (!r.ok) {
-        toast(r.erro, 'erro');
+        setAviso({ texto: r.erro, tom: 'bad' });
         return false;
       }
       await servico.salvarEquipe(acesso.id, r.valor.equipe, r.valor.papeis);
       setAcesso({ ...atual, ...r.valor });
       await recarregarLojas();
-      toast(sucesso);
+      setAviso({ texto: sucesso, tom: 'ok' });
       return true;
     } catch (e) {
       const negado = (e as { code?: string }).code === 'permission-denied';
-      toast(negado ? 'Só o dono da loja pode mudar a equipe.' : 'Não foi possível salvar agora. Confira a internet e tente de novo.', 'erro');
+      setAviso({ texto: negado ? 'Só o dono da loja pode mudar a equipe.' : 'Não foi possível salvar agora. Confira a internet e tente de novo.', tom: 'bad' });
       return false;
     } finally {
       setSalvando(false);
@@ -104,7 +107,7 @@ export default function Equipe() {
       <section className="card" aria-labelledby="eq-loja">
         <div className="card-head">
           <h2 id="eq-loja">{acesso.nome}</h2>
-          <Chip tone={plano.tom}>{plano.texto}</Chip>
+          <span className={`chip chip-${plano.tom}`}>{plano.texto}</span>
         </div>
         <dl className="eq-dados">
           <div>
@@ -124,6 +127,9 @@ export default function Equipe() {
           <span className="muted">
             {lista.length} de {MAX_EQUIPE}
           </span>
+        </div>
+        <div aria-live="polite" className="eq-aviso">
+          {aviso && <Notice tone={aviso.tom}>{aviso.texto}</Notice>}
         </div>
         {!gere && <Notice tone="info">Só o dono da loja ({acesso.dono}) pode convidar, trocar o papel ou remover pessoas.</Notice>}
         <ul className="eq-lista">
@@ -158,7 +164,7 @@ export default function Equipe() {
                   </Button>
                 </div>
               ) : (
-                <Chip tone={m.papel === 'dono' ? 'accent' : 'neutral'}>{NOME_PAPEL[m.papel]}</Chip>
+                <span className={`chip ${m.papel === 'dono' ? 'chip-marca' : 'chip-neutral'}`}>{NOME_PAPEL[m.papel]}</span>
               )}
             </li>
           ))}

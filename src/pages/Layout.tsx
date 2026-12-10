@@ -2,7 +2,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense, useEffect, useState } from 'react';
 import { useApp } from '../state/store';
 import { Icon } from '../ui/icons';
-import { logoSrc } from '../ui/logo';
+import { OrbiteiLogo } from '../components/OrbiteiLogo';
 import { useSaveBackup, useSaveExcel } from '../export/useSave';
 import { NuvemBox } from '../nuvem/NuvemBox';
 import { useNuvem } from '../nuvem/NuvemProvider';
@@ -89,6 +89,20 @@ export default function Layout() {
   const total = state.lista.produtos.length;
   const nuvem = useNuvem();
   const naNuvem = nuvem.fase === 'conectado';
+  const nomeLista = !state.lista.nome || state.lista.nome === 'Minha lista de preços' ? 'Loja' : state.lista.nome;
+  // com a nuvem ligada tudo se salva sozinho: o Excel sai daqui (continua em "Salvar em Excel", no menu)
+  const arquivos = (
+    <span className="savebox-arq">
+      {!naNuvem && (
+        <button type="button" className="btn btn-light" onClick={save} disabled={total === 0 && !state.sujo}>
+          <Icon name="save" /> Salvar em Excel
+        </button>
+      )}
+      <button type="button" className="btn btn-ghost-light" onClick={backup} disabled={total === 0 && !state.sujo} title="Baixa um arquivo .txt com tudo o que está no sistema agora">
+        <Icon name="download" /> Backup (.txt)
+      </button>
+    </span>
+  );
   const ominis = ehOminis(nuvem.email);
   const { novos } = usePedidos();
   const hoje = diaLocal(new Date());
@@ -108,15 +122,9 @@ export default function Layout() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-logo">
-            <img src={logoSrc(state.loja)} alt="" />
-          </span>
-          <span className="brand-text">
-            <strong>{state.loja.nomeFantasia || 'Minha loja'}</strong>
-            <small>Sistema da loja</small>
-          </span>
-        </div>
+        <NavLink to="/" className="brand brand-orbitei" aria-label="Orbitei: início">
+          <OrbiteiLogo />
+        </NavLink>
         <nav className={`nav ${menu ? 'aberto' : ''}`} aria-label="Principal" id="menu-principal">
           {GRUPOS.map((g) => (
             <div key={g.titulo || 'inicio'} className="nav-grupo">
@@ -139,18 +147,22 @@ export default function Layout() {
               </NavLink>
             </div>
           )}
+          {/* celular: conta, nuvem e arquivos ficam no fim do menu, para o topo ocupar uma linha só */}
+          {menu && (
+            <div className="savebox nav-conta">
+              <NuvemBox />
+              {arquivos}
+            </div>
+          )}
         </nav>
         <div className="savebox">
-          <span className="savebox-name" title={state.lista.nome}>
-            {state.lista.nome}
-          </span>
+          {!naNuvem && (
+            <span className="savebox-name" title={nomeLista}>
+              {nomeLista}
+            </span>
+          )}
           <NuvemBox />
-          <button type="button" className={`btn ${naNuvem ? 'btn-ghost-light' : 'btn-light'}`} onClick={save} disabled={total === 0 && !state.sujo}>
-            <Icon name="save" /> Salvar em Excel
-          </button>
-          <button type="button" className="btn btn-ghost-light" onClick={backup} disabled={total === 0 && !state.sujo} title="Baixa um arquivo .txt com tudo o que está no sistema agora">
-            <Icon name="download" /> Backup (.txt)
-          </button>
+          {arquivos}
         </div>
       </aside>
       <main className="main" id="conteudo">
