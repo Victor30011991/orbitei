@@ -21,6 +21,7 @@ const Clientes = lazy(() => import('./pages/Clientes'));
 const Pedidos = lazy(() => import('./pages/Pedidos'));
 const Contas = lazy(() => import('./pages/Contas'));
 const PostaAi = lazy(() => import('./pages/PostaAi'));
+const Equipe = lazy(() => import('./pages/Equipe'));
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="loja" element={<Loja />} />
+        <Route path="equipe" element={<Equipe />} />
         <Route path="pagina" element={<Vitrine />} />
         <Route path="kits" element={<Kits />} />
         <Route path="produtos" element={<Produtos />} />

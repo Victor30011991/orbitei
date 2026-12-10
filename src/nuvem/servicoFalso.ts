@@ -5,7 +5,7 @@
  */
 import type { Pedido, Product, Registro, StoreInfo, Venda } from '../types';
 import { pedidoDe } from '../core/clientes';
-import { novoAcesso, type Acesso } from '../core/lojas';
+import { ehOminis, novoAcesso, type Acesso } from '../core/lojas';
 import { LOJA_ID, COLECOES, DEL, INC, type ItemColecao, type Op, type Raiz } from './modelo';
 import type { Parte } from './servico';
 
@@ -158,4 +158,18 @@ export async function criarLoja(link: string, nome: string, email: string): Prom
   d[`acessos/${link}`] = novoAcesso(link, nome, email) as unknown as Record<string, unknown>;
   localStorage.setItem(DB, JSON.stringify(d));
   return true;
+}
+
+export async function lerAcesso(loja: string): Promise<Acesso | null> {
+  const a = ler()[`acessos/${loja}`];
+  return a ? { ...(a as unknown as Omit<Acesso, 'id'>), id: loja } : null;
+}
+export async function salvarEquipe(loja: string, equipe: string[], papeis: Acesso['papeis']) {
+  // como as regras: só o dono (ou a Ominis) muda, e o dono continua na equipe
+  const d = ler();
+  const a = d[`acessos/${loja}`] as unknown as Acesso | undefined;
+  const quem = usuario()?.email ?? '';
+  if (!a || (a.dono !== quem && !ehOminis(quem)) || !equipe.includes(a.dono) || equipe.length > 30) throw Object.assign(new Error('negado'), { code: 'permission-denied' });
+  d[`acessos/${loja}`] = { ...a, equipe, papeis } as unknown as Record<string, unknown>;
+  localStorage.setItem(DB, JSON.stringify(d));
 }

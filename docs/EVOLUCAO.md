@@ -23,6 +23,18 @@ Papéis, no modelo da Shopify e da Nuvemshop:
 
 ---
 
+## 09/12/2026 · Fase 1: equipe da loja
+
+- Página **Equipe** (menu Loja → Equipe): loja aberta (nome, link, plano, seu papel) e as pessoas com papel (dono, gerente, caixa).
+- Só o dono (e a Ominis) convida por e-mail, troca o papel e remove. O dono não sai nem muda o próprio papel. Até 30 pessoas. Remover pede confirmação com o nome da pessoa.
+- Quem não é dono vê a equipe só para leitura.
+- Regras: o dono só muda `equipe` e `papeis`; continua na equipe e é o único "dono"; cada pessoa tem um papel; sem e-mail repetido.
+- Os papéis ainda não limitam telas: todos da equipe veem tudo da loja.
+
+**Testado**: 11 testes novos (`tests/equipe.test.ts`); no navegador (nuvem de teste), convite de outro@gmail.com como caixa, que entra direto na loja e vê a equipe só para leitura.
+
+---
+
 ## 09/12/2026 · Fase 1, parte 1: várias lojas no mesmo sistema
 
 **O que mudou**

@@ -42,6 +42,8 @@ interface NuvemCtx {
   entrar: () => void;
   sair: () => void;
   tentarDeNovo: () => void;
+  /** lê de novo as lojas (e a loja aberta) depois de mudar a equipe */
+  recarregarLojas: () => Promise<void>;
 }
 
 const Ctx = createContext<NuvemCtx | null>(null);
@@ -412,6 +414,18 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
     else entrar();
   }, [email, entrar, ouvir, loja, carregarLojas, falhar]);
 
+  const recarregarLojas = useCallback(async () => {
+    const s = svc.current;
+    if (!s || !emailRef.current) return;
+    const lista = await s.minhasLojas(emailRef.current, ehOminis(emailRef.current));
+    setLojas(lista);
+    const aberta = lojaRef.current && lista.find((l) => l.id === lojaRef.current!.id);
+    if (aberta) {
+      lojaRef.current = aberta;
+      setLoja(aberta);
+    }
+  }, []);
+
   const escolher = (origem: 'nuvem' | 'aparelho') => {
     ir('conectado');
     if (origem === 'nuvem') aplicar();
@@ -419,8 +433,8 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
   };
 
   const value = useMemo<NuvemCtx>(
-    () => ({ fase, email, online, enviando: pendentes > 0, erro, servico, loja, lojas, trocarLoja, entrar, sair, tentarDeNovo }),
-    [fase, email, online, pendentes, erro, servico, loja, lojas, trocarLoja, entrar, sair, tentarDeNovo],
+    () => ({ fase, email, online, enviando: pendentes > 0, erro, servico, loja, lojas, trocarLoja, entrar, sair, tentarDeNovo, recarregarLojas }),
+    [fase, email, online, pendentes, erro, servico, loja, lojas, trocarLoja, entrar, sair, tentarDeNovo, recarregarLojas],
   );
 
   const nuvemTem = base.current.produtos.size;

@@ -40,13 +40,20 @@ service cloud.firestore {
         && request.resource.data.papeis.keys().hasOnly([email()]) && request.resource.data.papeis[email()] == 'dono'
         && request.resource.data.plano == 'teste'
         && request.resource.data.criado is string && request.resource.data.criado.size() <= 40;
-      // o dono cuida da equipe; dono e plano só a Ominis muda
-      allow update: if ominis() || (dono(loja)
-        && request.resource.data.dono == resource.data.dono
-        && request.resource.data.plano == resource.data.plano
-        && request.resource.data.criado == resource.data.criado
-        && email() in request.resource.data.equipe
-        && request.resource.data.equipe.size() <= 30);
+      // o dono cuida da equipe (só equipe e papéis mudam); nome, dono, plano e criado só a Ominis muda.
+      // O dono continua na equipe e é o único "dono"; cada pessoa tem um papel; até 30 pessoas, sem repetir.
+      allow update: if ominis() || (logado() && resource.data.dono == email()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['equipe', 'papeis'])
+        && request.resource.data.equipe is list
+        && request.resource.data.equipe.size() <= 30
+        && request.resource.data.equipe.toSet().size() == request.resource.data.equipe.size()
+        && resource.data.dono in request.resource.data.equipe
+        && request.resource.data.papeis is map
+        && request.resource.data.papeis.keys().hasOnly(request.resource.data.equipe)
+        && request.resource.data.equipe.hasOnly(request.resource.data.papeis.keys())
+        && request.resource.data.papeis[resource.data.dono] == 'dono'
+        && request.resource.data.papeis.values().hasOnly(['dono', 'gerente', 'caixa'])
+        && request.resource.data.papeis.values().removeAll(['dono']).size() == request.resource.data.papeis.size() - 1);
       allow delete: if ominis();
     }
 

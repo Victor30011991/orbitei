@@ -207,3 +207,14 @@ export async function criarLoja(link: string, nome: string, email: string): Prom
     throw e;
   }
 }
+
+/** Acesso de uma loja (nome, dono, equipe, papéis, plano), lido na hora. null se a loja não existe ou a pessoa não está nela. */
+export async function lerAcesso(loja: string): Promise<Acesso | null> {
+  const s = await getDoc(doc(db, 'acessos', loja));
+  return s.exists() ? { ...(s.data() as Omit<Acesso, 'id'>), id: s.id } : null;
+}
+
+/** Grava a equipe da loja. Só o dono e a Ominis conseguem (firestore.rules); dono, plano e criado não mudam. */
+export async function salvarEquipe(loja: string, equipe: string[], papeis: Acesso['papeis']): Promise<void> {
+  await updateDoc(doc(db, 'acessos', loja), { equipe, papeis });
+}
