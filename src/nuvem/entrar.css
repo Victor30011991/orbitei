@@ -1,0 +1,47 @@
+/* ------------------------------------------------------------ tela Entrar (desenho aprovado Entrar.dc) */
+.entrar { min-height: 100vh; min-height: 100dvh; display: flex; flex-wrap: wrap; background: #efebe1; color: #24392c; font-family: Poppins, system-ui, sans-serif; }
+.entrar-marca { flex: 1 1 420px; background: #24392c; color: #efebe1; padding: 48px; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; min-height: 360px; box-sizing: border-box; }
+.entrar-logo { height: 38px; width: auto; align-self: flex-start; }
+.entrar-chamada { display: flex; flex-direction: column; gap: 16px; }
+.entrar-chamada h1 { margin: 0; font-family: Kanit, sans-serif; font-weight: 700; letter-spacing: -0.01em; line-height: 1; font-size: 60px; color: #efebe1; }
+.entrar-chamada p { margin: 0; font-weight: 300; font-size: 19px; line-height: 29px; color: #e4e0d4; max-width: 420px; }
+.entrar-assina { font-size: 14px; color: #e4e0d4; }
+.entrar-lado { flex: 1 1 420px; display: flex; align-items: center; justify-content: center; padding: 48px 24px; box-sizing: border-box; }
+.entrar-caixa { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 16px; }
+.entrar-caixa h2 { margin: 0; font-family: Kanit, sans-serif; font-weight: 700; letter-spacing: -0.01em; line-height: 1; font-size: 40px; color: #24392c; }
+.entrar-dica { margin: 0 0 8px; font-size: 16px; line-height: 24px; color: #4b5448; }
+.entrar-google { min-height: 52px; border-radius: 999px; border: 0; background: #d2702f; color: #17231a; font: 600 17px Poppins, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; padding: 0 24px; }
+.entrar-google:hover:not(:disabled) { background: #c4601f; }
+.entrar-google:disabled { opacity: 0.7; cursor: progress; }
+.entrar-google:focus-visible, .entrar-link:focus-visible { outline: 3px solid #24392c; outline-offset: 3px; }
+.entrar-erro { margin: 0; font-size: 14px; line-height: 20px; color: #b3261e; }
+.entrar-ok { margin: 0; font-size: 14px; color: #2f7d4f; font-weight: 600; }
+.entrar-criar { margin: 8px 0 0; font-size: 15px; color: #4b5448; text-align: center; }
+.entrar-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; border: 0; background: none; font: inherit; font-weight: 600; color: #24392c; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.entrar-link:hover:not(:disabled) { color: #c4601f; }
+.entrar-nota { margin: 0; font-size: 13px; line-height: 19px; color: #5e665a; text-align: center; }
+@media (max-width: 860px) {
+  .entrar { align-content: flex-start; }
+  .entrar-marca { flex-basis: 100%; min-height: 0; padding: 28px 24px 32px; gap: 28px; }
+  .entrar-logo { height: 30px; }
+  .entrar-chamada { gap: 10px; }
+  .entrar-chamada h1 { font-size: 38px; }
+  .entrar-chamada p { font-size: 16px; line-height: 24px; }
+  .entrar-assina { display: none; }
+  .entrar-lado { flex-basis: 100%; align-items: flex-start; padding: 32px 24px 40px; }
+  .entrar-caixa h2 { font-size: 32px; }
+}
+
+/* ------------------------------------------------------------ lista de lojas e cadastro */
+.lista-lojas .lista-lojas-item { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; gap: 2px; }
+.lista-lojas-nome { font-weight: 600; font-size: 16px; line-height: 22px; color: var(--ink); }
+.lista-lojas-info { font-weight: 400; font-size: 14px; line-height: 20px; color: var(--muted); }
+.lista-lojas .lista-lojas-item[aria-current='true'] { border-color: #24392c; }
+.field.campo-link { margin-top: 8px; }
+
+/* ------------------------------------------------------------ trocar loja (barra e menu do celular) */
+.nav-conta { display: none; }
+@media (max-width: 860px) {
+  .nav.aberto .nav-conta { display: grid; }
+  .nav-conta .nav-item { border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+}

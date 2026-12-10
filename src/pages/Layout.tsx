@@ -4,7 +4,7 @@ import { useApp } from '../state/store';
 import { Icon } from '../ui/icons';
 import { logoSrc } from '../ui/logo';
 import { useSaveBackup, useSaveExcel } from '../export/useSave';
-import { NuvemBox } from '../nuvem/NuvemBox';
+import { NuvemBox, NuvemMenu } from '../nuvem/NuvemBox';
 import { useNuvem } from '../nuvem/NuvemProvider';
 import { usePedidos } from '../nuvem/PedidosProvider';
 import { saldo } from '../core/contas';
@@ -139,6 +139,7 @@ export default function Layout() {
               </NavLink>
             </div>
           )}
+          <NuvemMenu />
         </nav>
         <div className="savebox">
           <span className="savebox-name" title={state.lista.nome}>
