@@ -22,12 +22,16 @@ function versaoNoCardapio() {
 
 /** Páginas públicas: grava em dist/nuvem.js qual projeto Firebase ler (o mesmo do sistema). */
 function nuvemPublica(env: Record<string, string>) {
+  let saida = resolve(__dirname, 'dist');
   return {
     name: 'nuvem-publica',
     apply: 'build' as const,
+    configResolved(c: { root: string; build: { outDir: string } }) {
+      saida = resolve(c.root, c.build.outDir);
+    },
     closeBundle() {
       const cfg = { projeto: env.VITE_FB_PROJECT_ID ?? '', chave: env.VITE_FB_API_KEY ?? '' };
-      writeFileSync(resolve(__dirname, 'dist/nuvem.js'), `window.ORBITEI = ${JSON.stringify(cfg)};\n`);
+      writeFileSync(resolve(saida, 'nuvem.js'), `window.ORBITEI = ${JSON.stringify(cfg)};\n`);
     },
   };
 }
