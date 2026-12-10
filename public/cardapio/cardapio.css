@@ -675,7 +675,7 @@ html:not(.rest) .r-tb {
   html:not(.rest) .wrap { padding-bottom: 48px; }
 }
 .secao-seguinte { margin-top: 8px; }
-.ver-todos { display: flex; margin: 16px auto 0; }
+.ver-todos { display: flex; width: 100%; max-width: 728px; margin: 16px auto 0; justify-content: center; }
 /* tema claro: a ação é a cor da faixa; a inicial usa a outra cor do par */
 html[data-tema="claro"] .r-logo .logo-ini, html[data-tema="claro"] .cv-logo.logo-ini, html[data-tema="claro"] .r-tb-logo.logo-ini { background: var(--r-dest); color: var(--r-dest-t); }
 @media (min-width: 900px) {

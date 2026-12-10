@@ -214,7 +214,7 @@ legend { font-size: 0.85rem; font-weight: 700; padding: 0 6px; color: var(--mute
 .howto p { margin: 8px 0 0; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .steps li { display: flex; gap: 14px; align-items: flex-start; }
-.steps li span { font-family: var(--font-head); font-size: 2rem; line-height: 1; color: var(--primary); width: 26px; }
+.steps li span { font-family: var(--font-head); font-size: 2rem; line-height: 1; color: var(--primary); width: 32px; flex: 0 0 32px; text-align: center; }
 .steps strong { display: block; }
 .steps small { color: #4b3b30; }
 

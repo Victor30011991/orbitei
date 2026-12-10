@@ -72,7 +72,7 @@ describe('catálogo novo: página do cliente', () => {
   it('aberto ou fechado pelo horário', () => {
     const hs = HORARIOS_PADRAO.map((d) => (d.aberto ? [d.abre, d.fecha] : null));
     expect(L.statusHorario(hs, new Date(2026, 10, 19, 10, 0))).toEqual({ aberto: true, texto: 'Aberto agora · fecha às 18h' });
-    expect(L.statusHorario(hs, new Date(2026, 10, 19, 7, 0))!.texto).toBe('Fechado · abre hoje às 8h');
+    expect(L.statusHorario(hs, new Date(2026, 10, 19, 7, 0))!.texto).toBe('Fechado · abre às 8h');
     expect(L.statusHorario(hs, new Date(2026, 10, 21, 14, 0))!.texto).toBe('Fechado · abre segunda às 8h'); // sábado à tarde
     expect(L.statusHorario(hs, new Date(2026, 10, 19, 19, 0))!.texto).toBe('Fechado · abre amanhã às 8h');
     expect(L.statusHorario(undefined, new Date())).toBeNull();

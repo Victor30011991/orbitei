@@ -304,7 +304,7 @@
     var min = agora.getHours() * 60 + agora.getMinutes();
     var hoje = horarios[d];
     if (hoje && minutos(hoje[0]) <= min && min < minutos(hoje[1])) return { aberto: true, texto: 'Aberto agora · fecha às ' + fmtHora(hoje[1]) };
-    if (hoje && min < minutos(hoje[0])) return { aberto: false, texto: 'Fechado · abre hoje às ' + fmtHora(hoje[0]) };
+    if (hoje && min < minutos(hoje[0])) return { aberto: false, texto: 'Fechado · abre às ' + fmtHora(hoje[0]) };
     for (var k = 1; k <= 7; k++) {
       var h = horarios[(d + k) % 7];
       if (h) return { aberto: false, texto: 'Fechado · abre ' + (k === 1 ? 'amanhã' : DIAS[(d + k) % 7]) + ' às ' + fmtHora(h[0]) };

@@ -62,7 +62,6 @@ export function Entrar(p: { fase: Fase; email: string; erro: string; entrar: () 
               Criar minha loja
             </button>
           </p>
-          <p className="entrar-nota">Depois de entrar, você escolhe a loja ou cadastra a primeira.</p>
         </div>
         <p className="entrar-rodape">Um sistema Ominis</p>
       </main>
