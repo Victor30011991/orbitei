@@ -23,6 +23,36 @@ Papéis, no modelo da Shopify e da Nuvemshop:
 
 ---
 
+## 10/12/2026 · No ar: repositório próprio, Firebase e login completo
+
+**O que mudou**
+- Repositório próprio: `github.com/Victor30011991/orbitei`, público por enquanto, para conquistar os primeiros clientes. Depois vai para o Cloudflare com o repositório privado.
+- No ar em `victor30011991.github.io/orbitei/`.
+- Projeto Firebase **orbitei** na conta do Victor:
+  - login com Google e com e-mail e senha;
+  - banco em São Paulo;
+  - regras publicadas (o Firebase aceitou, sem erro);
+  - o domínio `victor30011991.github.io` autorizado.
+- A configuração web do Firebase está em `.env.production`. Ela é pública por natureza; quem protege os dados são as regras.
+- **Login completo** no visual Orbitei:
+  - e-mail e senha;
+  - "Criar conta", com nome;
+  - "Esqueci a senha" (link por e-mail);
+  - confirmação de e-mail obrigatória antes de abrir a loja ("Já confirmei" e "Mandar de novo");
+  - botão "Continuar com o Google" no padrão oficial: fundo claro e o G colorido;
+  - erros em português claro.
+
+**Testado:** 520 testes; no navegador, com a nuvem de teste:
+- criar conta, ainda não confirmada, confirmar e chegar ao cadastro da loja;
+- senha errada e senha certa;
+- telas de 1280px e 390px.
+
+**Falta**
+- Facebook e Apple: precisam de conta de desenvolvedor de cada um (a da Apple custa US$ 99/ano).
+- Proteção contra cópia (trava da chave, App Check, licença): o Victor decidiu fazer depois.
+
+---
+
 ## 10/12/2026 · Equipe de devs e de testes: 4 camadas e 3 rodadas de correção
 
 **Camadas novas (4 devs em paralelo)**

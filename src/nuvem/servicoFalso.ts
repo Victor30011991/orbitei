@@ -24,10 +24,15 @@ window.addEventListener('storage', (e) => e.key === DB && ouvintes.forEach((f) =
 const avisar = () => setTimeout(() => ouvintes.forEach((f) => f()), 30);
 
 let aoUsuario: ((u: { email: string; verificado: boolean; nome?: string } | null) => void) | null = null;
+const CONTAS = 'falso.contas';
+type Conta = { senha: string; nome: string; verificado: boolean };
+const contas = (): Record<string, Conta> => JSON.parse(localStorage.getItem(CONTAS) ?? '{}');
 const usuario = () => {
   const e = localStorage.getItem(USU);
-  return e ? { email: e, verificado: true, nome: (window as unknown as { nomeFalso?: string }).nomeFalso ?? '' } : null;
+  const c = e ? contas()[e] : undefined;
+  return e ? { email: e, verificado: c ? c.verificado : true, nome: c?.nome || ((window as unknown as { nomeFalso?: string }).nomeFalso ?? '') } : null;
 };
+const erroAuth = (code: string) => Object.assign(new Error(code), { code });
 
 export function aoMudarUsuario(cb: (u: { email: string; verificado: boolean; nome?: string } | null) => void) {
   aoUsuario = cb;
@@ -44,6 +49,42 @@ export async function sair() {
   localStorage.removeItem(USU);
   aoUsuario?.(null);
 }
+export async function entrarComEmail(email: string, senha: string) {
+  const e = email.trim().toLowerCase();
+  const c = contas()[e];
+  if (!c || c.senha !== senha) throw erroAuth('auth/invalid-credential');
+  localStorage.setItem(USU, e);
+  aoUsuario?.(usuario());
+}
+export async function criarConta(email: string, senha: string, nome: string) {
+  const e = email.trim().toLowerCase();
+  const t = contas();
+  if (t[e]) throw erroAuth('auth/email-already-in-use');
+  if (senha.length < 6) throw erroAuth('auth/weak-password');
+  t[e] = { senha, nome: nome.trim(), verificado: false };
+  localStorage.setItem(CONTAS, JSON.stringify(t));
+  localStorage.setItem(USU, e);
+  aoUsuario?.(usuario());
+}
+export async function recuperarSenha(_email: string) {
+  /* nos testes não há e-mail de verdade */
+}
+export async function reenviarConfirmacao() {
+  /* nos testes não há e-mail de verdade */
+}
+/** Nos testes, "clicar no link do e-mail" é window.confirmarFalso() */
+export async function conferirConfirmacao() {
+  return usuario()?.verificado ?? false;
+}
+if (typeof window !== 'undefined')
+  (window as unknown as { confirmarFalso: () => void }).confirmarFalso = () => {
+    const e = localStorage.getItem(USU);
+    const t = contas();
+    if (e && t[e]) {
+      t[e].verificado = true;
+      localStorage.setItem(CONTAS, JSON.stringify(t));
+    }
+  };
 
 const negado = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
 const acessoDe = (d: Docs, loja: string) => d[`acessos/${loja}`] as unknown as Acesso | undefined;

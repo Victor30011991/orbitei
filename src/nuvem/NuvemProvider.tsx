@@ -13,6 +13,7 @@ import { pode, type Acao } from '../core/permissoes';
 import type { Papel } from '../core/lojas';
 import { desfazerOps, ehRecusa, enviarSeparando, filtrarPorPapel, oQueE } from './papelNuvem';
 import { EscolherLoja } from './EscolherLoja';
+import { mensagemLogin } from '../core/errosLogin';
 import { Entrar } from './Entrar';
 import { COLECOES, aplicarOps, definirLoja, dividir, igual, inicioJanela, juntar, nuvemVazia, type Nuvem, type Op } from './modelo';
 import type { Parte } from './servico';
@@ -27,7 +28,7 @@ const MARCA = 'orbitei.nuvem';
 /** Loja cujos dados estão guardados neste aparelho. */
 const LOJA_AQUI = 'orbitei.loja';
 
-export type Fase = 'desligado' | 'carregando' | 'lojas' | 'cadastro' | 'sincronizando' | 'escolher' | 'conectado' | 'negado' | 'erro';
+export type Fase = 'desligado' | 'carregando' | 'confirmar' | 'lojas' | 'cadastro' | 'sincronizando' | 'escolher' | 'conectado' | 'negado' | 'erro';
 
 interface NuvemCtx {
   fase: Fase;
@@ -337,14 +338,15 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
       pararOuvir.current = null;
       if (!u) {
         if (faseRef.current !== 'negado') ir('desligado');
+        marcar(false);
         return;
       }
       setEmail(u.email);
       setNome(u.nome ?? '');
       if (!u.verificado) {
-        ir('negado');
-        marcar(false);
-        void s.sair();
+        // conta de e-mail e senha ainda sem confirmar: espera o clique no link do e-mail
+        marcar(true);
+        ir('confirmar');
         return;
       }
       marcar(true);
@@ -460,6 +462,35 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
         if (faseRef.current === 'carregando') ir('desligado');
       });
   }, [iniciar, ir]);
+
+  /** Login por e-mail: devolve a mensagem de erro ('' quando deu certo). */
+  const comServico = useCallback(
+    async (f: (s: Servico) => Promise<unknown>): Promise<string> => {
+      setErro('');
+      try {
+        await f(await iniciar());
+        return '';
+      } catch (e) {
+        return mensagemLogin((e as { code?: string }).code ?? '');
+      }
+    },
+    [iniciar],
+  );
+  const acoesLogin = useMemo(
+    () => ({
+      entrarEmail: (email: string, senha: string) => comServico((s) => s.entrarComEmail(email, senha)),
+      criarConta: (email: string, senha: string, nome: string) => comServico((s) => s.criarConta(email, senha, nome)),
+      recuperar: (email: string) => comServico((s) => s.recuperarSenha(email)),
+      reenviar: () => comServico((s) => s.reenviarConfirmacao()),
+      conferir: async () => {
+        const s = await iniciar();
+        const ok = await s.conferirConfirmacao();
+        if (ok && emailRef.current) carregarLojas(s, emailRef.current).catch(falhar);
+        return ok;
+      },
+    }),
+    [comServico, iniciar, carregarLojas, falhar],
+  );
 
   /** Abre a lista de lojas sem largar a aberta: se desistir, volta para ela como estava. */
   const trocarLoja = useCallback(() => {
@@ -617,10 +648,10 @@ export function NuvemProvider({ children }: { children: ReactNode }) {
 
   const nuvemTem = base.current.produtos.size;
   // com a nuvem no site, quem não entrou (ou ainda não abriu uma loja) vê a tela Entrar, e não o sistema
-  const naPorta = NUVEM_LIGADA && !loja && (fase === 'desligado' || fase === 'negado' || fase === 'carregando' || fase === 'lojas' || fase === 'cadastro' || fase === 'erro');
+  const naPorta = NUVEM_LIGADA && !loja && (fase === 'desligado' || fase === 'negado' || fase === 'confirmar' || fase === 'carregando' || fase === 'lojas' || fase === 'cadastro' || fase === 'erro');
   return (
     <Ctx.Provider value={value}>
-      {naPorta ? <Entrar fase={fase} email={email} erro={erro} entrar={entrar} tentarDeNovo={tentarDeNovo} /> : children}
+      {naPorta ? <Entrar fase={fase} email={email} erro={erro} entrar={entrar} tentarDeNovo={tentarDeNovo} sair={() => void sair()} {...acoesLogin} /> : children}
       <EscolherLoja
         aberto={fase === 'lojas' || fase === 'cadastro'}
         cadastro={fase === 'cadastro'}

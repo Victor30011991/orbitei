@@ -4,7 +4,20 @@
  * A configuração abaixo é pública por natureza (vai para o navegador); quem protege os dados são as regras do Firestore.
  */
 import { initializeApp } from 'firebase/app';
-import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  getAuth,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
 import {
   FieldPath,
   collection,
@@ -48,6 +61,7 @@ const app = initializeApp({
 });
 
 const auth = getAuth(app);
+auth.languageCode = 'pt-BR';
 const db = initializeFirestore(app, {
   // guarda uma cópia no aparelho: funciona sem internet e envia quando a conexão volta
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
@@ -71,6 +85,38 @@ export async function entrar(): Promise<void> {
 }
 
 export const sair = () => signOut(auth);
+
+/** Entrar com e-mail e senha. */
+export async function entrarComEmail(email: string, senha: string): Promise<void> {
+  await signInWithEmailAndPassword(auth, email.trim(), senha);
+}
+
+/** Cria a conta e manda o e-mail de confirmação (o banco só abre para e-mail confirmado). */
+export async function criarConta(email: string, senha: string, nome: string): Promise<void> {
+  const c = await createUserWithEmailAndPassword(auth, email.trim(), senha);
+  if (nome.trim()) await updateProfile(c.user, { displayName: nome.trim() });
+  await sendEmailVerification(c.user);
+}
+
+/** Manda o e-mail para criar uma senha nova. */
+export async function recuperarSenha(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+/** Manda de novo o e-mail de confirmação. */
+export async function reenviarConfirmacao(): Promise<void> {
+  if (auth.currentUser) await sendEmailVerification(auth.currentUser);
+}
+
+/** Depois de clicar no link do e-mail: confere de novo e renova o acesso. Devolve se já está confirmado. */
+export async function conferirConfirmacao(): Promise<boolean> {
+  const u = auth.currentUser;
+  if (!u) return false;
+  await u.reload();
+  if (!u.emailVerified) return false;
+  await u.getIdToken(true);
+  return true;
+}
 
 export type Parte =
   | { parte: 'raiz'; valor: Raiz | null }
