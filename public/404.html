@@ -3,32 +3,73 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Orbitei</title>
+    <title>Página não encontrada · Orbitei</title>
     <meta name="robots" content="noindex" />
     <script>
       // orbitei.com.br/jottav        → catálogo da loja jottav
       // orbitei.com.br/jottav/loja   → página de entrada (link da bio) da loja jottav
       // Os parâmetros (?o=instagram, ?c=CUPOM) e o #/... seguem junto.
-      (function () {
-        var partes = location.pathname.split('/');
-        while (partes.length && !partes[partes.length - 1]) partes.pop();
-        var pagina = 'cardapio';
-        if (partes[partes.length - 1] === 'loja') { pagina = 'loja'; partes.pop(); }
-        var loja = (partes.pop() || '').toLowerCase();
-        if (!/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/.test(loja)) return;
-        var resto = location.search.replace(/^\?/, '');
-        location.replace(partes.join('/') + '/' + pagina + '/?loja=' + loja + (resto ? '&' + resto : '') + location.hash);
-      })();
+      // Qualquer outro caminho (mais partes, link reservado, link inválido) mostra "Página não encontrada".
+      // A regra é pura (rota404) e é testada em tests/rota404.test.ts.
+      (function (root) {
+        'use strict';
+        // Cópia de RESERVADOS em src/core/lojas.ts. Mudou lá, mude aqui (tests/rota404.test.ts confere).
+        var RESERVADOS = [
+          'admin', 'api', 'app', 'assets', 'cardapio', 'catalogo', 'contato', 'entrar', 'icones', 'inicio', 'loja', 'lojas',
+          'ominis', 'orbitei', 'painel', 'planos', 'privacidade', 'sair', 'sistema', 'suporte', 'termos', 'www',
+        ];
+        var LINK = /^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/;
+
+        /** Raiz do site: no GitHub Pages de projeto (dono.github.io/repositorio/) é a 1ª parte; no domínio próprio, "/". */
+        function raizDo(pathname, host) {
+          if (/\.github\.io$/i.test(host || '')) {
+            var p = String(pathname || '').split('/').filter(Boolean);
+            return p.length ? '/' + p[0] + '/' : '/';
+          }
+          return '/';
+        }
+
+        /**
+         * Para onde levar quem caiu no 404: o catálogo ou a página da loja.
+         * Devolve '' quando a página não existe (a tela mostra "Página não encontrada"). Nunca gera laço.
+         */
+        function rota404(pathname, search, hash, host) {
+          var raiz = raizDo(pathname, host);
+          var resto = String(pathname || '').slice(raiz.length - 1).split('/').filter(Boolean);
+          var pagina = 'cardapio';
+          if (resto.length === 2 && resto[1] === 'loja') { pagina = 'loja'; resto.pop(); }
+          if (resto.length !== 1) return '';
+          var loja;
+          try { loja = decodeURIComponent(resto[0]).toLowerCase(); } catch (e) { return ''; }
+          if (!LINK.test(loja) || loja.indexOf('--') >= 0 || RESERVADOS.indexOf(loja) >= 0) return '';
+          // tira um ?loja= que já viesse no link (nunca repete)
+          var params = String(search || '').replace(/^\?/, '').split('&').filter(function (x) { return x && !/^loja=/.test(x); });
+          return raiz + pagina + '/?loja=' + loja + (params.length ? '&' + params.join('&') : '') + (hash || '');
+        }
+
+        var api = { rota404: rota404, raizDo: raizDo, RESERVADOS: RESERVADOS };
+        if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
+        var destino = rota404(location.pathname, location.search, location.hash, location.hostname);
+        if (destino) { location.replace(destino); return; }
+        root.RAIZ_SITE = raizDo(location.pathname, location.hostname);
+      })(typeof window !== 'undefined' ? window : this);
     </script>
     <style>
-      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #24392C; color: #EFEBE1; font-family: system-ui, sans-serif; text-align: center; padding: 24px; }
-      a { color: #EFEBE1; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #24392C; color: #EFEBE1; font-family: Poppins, system-ui, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+      h1 { font: 700 1.75rem/1.2 Kanit, system-ui, sans-serif; margin: 0 0 12px; }
+      p { margin: 0 0 24px; line-height: 1.5; }
+      a.bt { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: #D2702F; color: #17231A; font-weight: 600; text-decoration: none; }
+      a.bt:focus-visible { outline: 3px solid #EFEBE1; outline-offset: 3px; }
     </style>
   </head>
   <body>
     <main>
       <h1>Página não encontrada</h1>
-      <p>Confira o link da loja ou <a href="./inicio/">conheça o Orbitei</a>.</p>
+      <p>Confira o link da loja. Ele tem o formato orbitei.com.br/nomedaloja.</p>
+      <a class="bt" id="inicio" href="/inicio/">Conhecer o Orbitei</a>
     </main>
+    <script>
+      if (window.RAIZ_SITE) document.getElementById('inicio').setAttribute('href', window.RAIZ_SITE + 'inicio/');
+    </script>
   </body>
 </html>

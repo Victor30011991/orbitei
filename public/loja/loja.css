@@ -92,3 +92,16 @@ img { display: block; max-width: 100%; }
 .barra a.wa { flex: 0 0 56px; background: #25a244; color: #fff; }
 .vazio { padding: 40px 20px; text-align: center; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+
+/* ---------- aviso do site: loja não encontrada, sem conexão, catálogo sem produtos (cores do Orbitei) ---------- */
+@font-face { font-family: 'Kanit'; src: url(../inicio/fontes/kanit-700.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Poppins'; src: url(../inicio/fontes/poppins-400.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Poppins'; src: url(../inicio/fontes/poppins-600.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+html.site-aviso-pg, html.site-aviso-pg body { background: #24392C; color: #EFEBE1; }
+.site-aviso { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; max-width: 520px; margin: 0 auto; font: 400 16px/1.5 'Poppins', system-ui, sans-serif; }
+.site-aviso h1 { font: 700 1.75rem/1.2 'Kanit', system-ui, sans-serif; margin: 0 0 12px; overflow-wrap: anywhere; }
+.site-aviso p { margin: 0 0 24px; }
+.site-aviso-bt { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: #D2702F; color: #17231A; font: 600 1rem 'Poppins', system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.site-aviso-bt:focus-visible { outline: 3px solid #EFEBE1; outline-offset: 3px; }
+.cap-grid.so-tx { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
+.prod span.ft.ini { display: grid; place-items: center; background: color-mix(in srgb, var(--f) 85%, var(--k)); color: var(--k); font: 700 3rem var(--serif, serif); }

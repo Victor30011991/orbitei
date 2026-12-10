@@ -16,7 +16,7 @@ export const VITRINE_PADRAO: Vitrine = {
   instagram: '',
   facebook: '',
   abertura: 'Olá, {loja}! Gostaria de fazer este pedido pelo catálogo:',
-  fechamento: 'Aguardo a confirmação dos itens e o valor da entrega para fechar o pedido. Obrigado! 🌿',
+  fechamento: 'Aguardo a confirmação do pedido e do valor da entrega. Obrigado!',
   minGramas: 50,
   ocultos: [],
   ocultarSemEstoque: true,
@@ -51,6 +51,12 @@ function pesosDe(v: unknown): number[] | undefined {
 }
 
 const str = (v: unknown, d: string): string => (typeof v === 'string' ? v : d);
+/** Fechamento antigo de exemplo (com emoji de folha, de uma loja de temperos) vira o novo, neutro. */
+const FECHAMENTO_ANTIGO = 'Aguardo a confirmação dos itens e o valor da entrega para fechar o pedido. Obrigado! 🌿';
+const fechamentoDe = (v: unknown) => {
+  const f = str(v, VITRINE_PADRAO.fechamento);
+  return f === FECHAMENTO_ANTIGO ? VITRINE_PADRAO.fechamento : f;
+};
 const corHex = (v: unknown): string | undefined => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : undefined);
 
 /** Fundo claro e neutro do catálogo quando a loja não escolheu outro. */
@@ -86,7 +92,7 @@ export function vitrineDe(loja: Pick<StoreInfo, 'vitrine'> | null | undefined): 
     facebook: str(v.facebook, ''),
     ...(typeof v.linkCurto === 'string' && v.linkCurto.trim() ? { linkCurto: v.linkCurto.trim().slice(0, 80) } : {}),
     abertura: str(v.abertura, VITRINE_PADRAO.abertura) || VITRINE_PADRAO.abertura,
-    fechamento: str(v.fechamento, VITRINE_PADRAO.fechamento),
+    fechamento: fechamentoDe(v.fechamento),
     minGramas: min,
     ocultos: Array.isArray(v.ocultos) ? v.ocultos.filter((x): x is string => typeof x === 'string') : [],
     ocultarSemEstoque: v.ocultarSemEstoque !== false,

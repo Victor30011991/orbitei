@@ -12,17 +12,15 @@
   var reduzir = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
 
+  // Texto de quem ainda não escreveu a própria página: neutro, serve para empório e restaurante.
+  // Igual a ENTRADA_PADRAO em src/core/entrada.ts.
   var PADRAO = {
     v: 1,
-    frase: 'Do nosso pote para a sua panela.',
-    texto: 'Temperos selecionados e produtos naturais, pesados na hora. Peça pelo celular e retire ou receba em casa.',
+    frase: 'Escolha pelo celular e peça pelo WhatsApp.',
+    texto: 'Veja o catálogo, monte o seu pedido e envie para a loja. Retire no balcão ou receba em casa.',
     escuro: '#2B1D17',
     fotos: [],
-    capitulos: [
-      { n: 'Páprica', s: 'cor de brasa, cheiro de churrasco', t: 'Doce, defumada ou picante: cada uma tem seu lugar. A defumada dá aquele sabor de fogo de chão sem acender a churrasqueira.', sb: 'A páprica é feita de pimentões secos e moídos. A defumada passa dias secando na fumaça de lenha.', c: ['Frango', 'Batata', 'Feijão', 'Molhos'], tom: '#B03818' },
-      { n: 'Cúrcuma', s: 'o sol do arroz amarelinho', t: 'Uma colher de chá muda a cor e o sabor do arroz, do caldo e do frango. É o "açafrão" que a gente usa no dia a dia.', sb: 'O açafrão verdadeiro vem de uma flor e é bem mais caro. O da cozinha brasileira é a cúrcuma, uma raiz.', c: ['Arroz', 'Caldos', 'Frango', 'Legumes'], tom: '#E3A21A' },
-      { n: 'Ervas', s: 'o perfume do fim da receita', t: 'Orégano, alecrim, manjericão e chimichurri. Secas, rendem mais: uma colher de erva seca vale por três de fresca.', sb: 'Erva seca entra no começo do preparo; a fresca, só no final, para não perder o aroma.', c: ['Massas', 'Pizza', 'Carnes', 'Pães'], tom: '#64703A' },
-    ],
+    capitulos: [],
   };
 
   // ---------- utilidades ----------
@@ -181,11 +179,32 @@
     window.addEventListener('resize', aoRedimensionar);
   }
 
+  /** Tela de aviso do site (loja não encontrada, sem conexão), nas cores do Orbitei. */
+  function aviso(titulo, texto, acao) {
+    document.documentElement.classList.add('site-aviso-pg');
+    document.title = titulo + ' · Orbitei';
+    app.textContent = '';
+    app.appendChild(h('main', { class: 'site-aviso' }, h('h1', { text: titulo }), h('p', { text: texto }), acao || null));
+  }
+
   // ---------- página ----------
-  var obs = null;
+  var obs = null, REST = false;
+  /** Passos do "Pedir é simples": no empório a loja pesa; no restaurante, prepara. */
+  function passos(lj, receber) {
+    var porPeso = !REST && (cardapioAtual && Array.isArray(cardapioAtual.categorias) ? cardapioAtual.categorias : []).some(function (c) { return (c.itens || []).some(function (it) { return it && !(it.pu > 0) && it.pk > 0; }); });
+    return [
+      { t: 'Você escolhe', p: porPeso ? 'No catálogo, a quantidade que precisa: a partir de ' + L.fmtGramas(Math.max(lj.min || 50, pesos[0])) + '.' : 'No catálogo, pelo celular, e envia o pedido pelo WhatsApp.' },
+      REST ? { t: 'A gente prepara', p: 'A loja confirma o pedido e prepara na hora.' } : { t: 'A gente separa', p: porPeso ? 'Pesamos e embalamos o seu pedido na quantidade certa.' : 'A loja confirma e separa o seu pedido.' },
+      receber,
+    ];
+  }
+  var cardapioAtual = null;
   function desenhar(cardapio, entrada) {
+    cardapioAtual = cardapio;
+    document.documentElement.classList.remove('site-aviso-pg');
     var lj = (cardapio && cardapio.loja) || {};
     var e = entrada && entrada.v === 1 ? entrada : PADRAO;
+    REST = lj.estilo === 'restaurante';
     cores = { p: hexOk(lj.cores && lj.cores.p) || cores.p, d: hexOk(lj.cores && lj.cores.d) || cores.d, f: hexOk(lj.cores && lj.cores.f) || cores.f, k: hexOk(e.escuro) || '#2B1D17' };
     var r = document.documentElement.style;
     r.setProperty('--p', cores.p); r.setProperty('--d', cores.d); r.setProperty('--f', cores.f); r.setProperty('--k', cores.k);
@@ -212,11 +231,12 @@
     capsBase.forEach(function (c, i) {
       var tom = hexOk(c.tom) || cores.p;
       var foto = imgOk(c.f);
-      var fig = h('figure', { class: 'monte' });
+      // pote de tempero só no empório; no restaurante, capítulo sem foto fica só com o texto
+      var fig = foto || !REST ? h('figure', { class: 'monte' }) : null;
       if (foto) fig.appendChild(h('img', { src: foto, alt: c.n, loading: 'lazy' }));
-      else fig.appendChild(h('img', { class: 'pote', src: poteURL(tom, 640, 'transparente'), alt: '' }));
+      else if (fig) fig.appendChild(h('img', { class: 'pote', src: poteURL(tom, 640, 'transparente'), alt: '' }));
       app.appendChild(h('section', { class: 'cap', id: 'cap-' + i, 'data-cor': tom },
-        h('div', { class: 'in cap-grid' },
+        h('div', { class: 'in cap-grid' + (fig ? '' : ' so-tx') },
           h('div', null,
             h('h2', { class: 'cap-nome', text: c.n }),
             c.s ? h('div', { class: 'cap-sub', text: c.s }) : null,
@@ -231,15 +251,13 @@
     var receber = en.ativa && en.retirada ? 'Passe na loja ou receba em casa.' : en.retirada ? 'Retire na loja quando estiver pronto.' : 'Receba em casa.';
     var pag = lj.pag || { pix: true, cartao: true, dinheiro: true };
     var formas = ['pix', 'cartao', 'dinheiro'].filter(function (k) { return pag[k]; }).map(function (k) { return { pix: 'Pix', cartao: 'cartão', dinheiro: 'dinheiro' }[k]; });
-    var pesos = Array.isArray(lj.pesos) && lj.pesos.length ? lj.pesos : [50, 100, 250, 500];
     app.appendChild(h('section', { class: 'sec', id: 'como', 'data-cor': cores.f },
       h('div', { class: 'in' },
         h('h2', { class: 'titulo', text: 'Pedir é simples' }),
         h('p', { class: 'lead', text: 'Do jeito que você preferir: pelo celular ou no balcão.' }),
-        h('ol', { class: 'passos' },
-          h('li', null, h('h3', { text: 'Você escolhe' }), h('p', { text: 'No catálogo, a quantidade que precisa: a partir de ' + L.fmtGramas(Math.max(lj.min || 50, pesos[0])) + '. Ou um mix pronto da receita.' })),
-          h('li', null, h('h3', { text: 'A gente pesa na hora' }), h('p', { text: 'Separamos e embalamos o seu pedido fresquinho, na quantidade certa.' })),
-          h('li', null, h('h3', { text: en.ativa ? 'Retire ou receba' : 'Retire na loja' }), h('p', { text: receber + (formas.length ? ' Pague com ' + formas.join(', ').replace(/, ([^,]*)$/, ' ou $1') + '.' : '') }))))));
+        h('ol', { class: 'passos' }, passos(lj, { t: en.ativa ? (en.retirada ? 'Retire ou receba' : 'Receba em casa') : 'Retire na loja', p: receber + (formas.length ? ' Pague com ' + formas.join(', ').replace(/, ([^,]*)$/, ' ou $1') + '.' : '') }).map(function (x) {
+          return h('li', null, h('h3', { text: x.t }), h('p', { text: x.p }));
+        })))));
 
     // destaques do catálogo
     var vistos = {}, cards = [];
@@ -248,20 +266,24 @@
       cat.itens.forEach(function (it) {
         if (!it || !it.i || vistos[it.i] || cards.length >= 8) return;
         vistos[it.i] = 1;
-        cards.push({ rotulo: it.s || (cat.nome === 'Mais vendidos' ? 'Mais vendido' : cat.nome === 'Chegou agora' ? 'Chegou agora' : 'Oferta'), n: it.n, preco: L.brl(Math.round(it.pk / 10)), antes: it.pa ? L.brl(Math.round(it.pa / 10)) : '', f: imgOk(it.f), href: CARDAPIO + '#/p/' + encodeURIComponent('i:' + it.i) });
+        var un = it.pu > 0;
+        if (!un && !(it.pk > 0)) return;
+        cards.push({ rotulo: it.s || (cat.nome === 'Mais vendidos' ? (REST ? 'Mais pedido' : 'Mais vendido') : cat.nome === 'Chegou agora' ? 'Chegou agora' : 'Oferta'), n: it.n, preco: un ? L.brl(it.pu) : L.brl(Math.round(it.pk / 10)) + ' / 100 g', antes: it.pa ? (un ? L.brl(it.pa) : L.brl(Math.round(it.pa / 10))) : '', f: imgOk(it.f), href: CARDAPIO + '#/p/' + encodeURIComponent('i:' + it.i) });
       });
     });
     (cardapio && Array.isArray(cardapio.mixes) ? cardapio.mixes : []).slice(0, 2).forEach(function (m) { cards.push({ rotulo: 'Mix pronto', n: m.n, preco: m.d || '', f: null, href: CARDAPIO, mix: true }); });
     if (cards.length) {
       var trilho = h('div', { class: 'trilho' });
       cards.forEach(function (c, i) {
-        var ft = h('img', { class: 'ft', src: c.f || poteURL([cores.p, '#E3A21A', cores.d][i % 3], 300, cores.f), alt: '', loading: 'lazy' });
+        // sem foto: pote de tempero no empório; no restaurante, o bloco com a inicial
+        var ft = c.f || !REST ? h('img', { class: 'ft', src: c.f || poteURL([cores.p, '#E3A21A', cores.d][i % 3], 300, cores.f), alt: '', loading: 'lazy' })
+          : h('span', { class: 'ft ini', 'aria-hidden': 'true', text: String(c.n || '?').trim().charAt(0).toUpperCase() });
         trilho.appendChild(h('a', { class: 'prod', href: c.href }, ft,
           h('div', null, h('small', { text: c.rotulo }), h('b', { text: c.n }),
-            h('span', null, c.mix ? c.preco : c.preco + ' / 100 g', c.antes ? h('s', { text: c.antes }) : null))));
+            h('span', null, c.preco, c.antes ? h('s', { text: c.antes }) : null))));
       });
       app.appendChild(h('section', { class: 'sec', 'data-cor': cores.k },
-        h('div', { class: 'in' }, h('h2', { class: 'titulo', text: 'Saindo agora' }), h('p', { class: 'lead', text: 'Ofertas e mais vendidos da semana.' }), trilho)));
+        h('div', { class: 'in' }, h('h2', { class: 'titulo', text: 'Saindo agora' }), h('p', { class: 'lead', text: REST ? 'Ofertas e mais pedidos da semana.' : 'Ofertas e mais vendidos da semana.' }), trilho)));
     }
 
     // a loja
@@ -296,7 +318,7 @@
     // barra fixa
     var barra = h('div', { class: 'barra-in' }, h('a', { href: CARDAPIO }, 'Ver catálogo e pedir'));
     if (lj.whatsapp) {
-      var wa = h('a', { class: 'wa', href: L.urlWhatsapp(lj.whatsapp, 'Olá, ' + (lj.nome || '') + '! Vim pela página da loja.'), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'WhatsApp' });
+      var wa = h('a', { class: 'wa', href: L.urlWhatsapp(lj.whatsapp, L.comLoja('Olá, {loja}! Vim pela página da loja.', lj.nome)), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'WhatsApp' });
       wa.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4.2A8 8 0 1112 20a8 8 0 01-3.9-1z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .7c-.8-.4-1.6-1.2-2-2l.7-1-1-2z"/></svg>'; // ícone fixo do próprio arquivo
       barra.appendChild(wa);
     }
@@ -323,15 +345,16 @@
     });
     if (window.parent !== window) window.parent.postMessage({ tipo: 'entrada-pronta' }, location.origin);
   } else {
-    var NUVEM_LOJA = L.nuvemDaLoja(window.ORBITEI, L.lojaDoLink(location.search));
-    var ler = function (doc, arquivo) {
-      return (NUVEM_LOJA ? fetch(NUVEM_LOJA.doc('publico/' + doc), { cache: 'no-store' }) : Promise.reject(new Error('sem loja')))
-        .then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
-        .then(function (d) { return JSON.parse(d.fields.json.stringValue); })
-        .catch(function () { return arquivo ? fetch(arquivo + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); }) : null; })
-        .catch(function () { return null; });
+    // tudo vem da nuvem, da loja do link (nada de arquivo comum a todas as lojas)
+    var carregar = function () {
+      Promise.all([L.lerPublico(window.ORBITEI, LOJA, 'cardapio'), L.lerPublico(window.ORBITEI, LOJA, 'entrada')]).then(function (x) {
+        var sit = L.situacaoCatalogo(LOJA, x[0].status, x[0].dados);
+        if (sit === 'sem-loja') return aviso('Loja não encontrada', 'Confira o link que você recebeu. Ele tem o formato orbitei.com.br/nomedaloja.', h('a', { class: 'site-aviso-bt', href: '../inicio/' }, 'Conhecer o Orbitei'));
+        if (sit === 'erro') return aviso('Não deu para abrir a página', 'Confira a internet do aparelho e tente de novo.', h('button', { class: 'site-aviso-bt', type: 'button', onclick: carregar }, 'Tentar de novo'));
+        desenhar(x[0].dados, x[1].status === 200 ? x[1].dados : null);
+      });
     };
-    Promise.all([ler('cardapio', '../cardapio/cardapio.json'), ler('entrada', null)]).then(function (x) { desenhar(x[0], x[1]); });
+    carregar();
     window.addEventListener('resize', function () { requestAnimationFrame(desenharMontes); });
   }
 })();

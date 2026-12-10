@@ -8,7 +8,7 @@ import { CAPITULOS_PADRAO, ENTRADA_PADRAO, MAX_CAPITULOS, MAX_FOTOS_LOJA, PALETA
 import { vitrineDe, type CardapioArquivo } from '../core/vitrine';
 import type { CapituloEntrada, ConfigEntrada, ImagemSalva } from '../types';
 
-/** Editor da página de entrada (link da bio): frase, cores, capítulos de tempero e fotos da loja, com prévia ao vivo. */
+/** Editor da página de entrada (link da bio): frase, cores, capítulos e fotos da loja, com prévia ao vivo. */
 export function EntradaEditor({ cardapio }: { cardapio: CardapioArquivo }) {
   const { state, act } = useApp();
   const { toast, confirm } = useFeedback();
@@ -71,7 +71,7 @@ export function EntradaEditor({ cardapio }: { cardapio: CardapioArquivo }) {
     <section className="card en-card">
       <h2>Página de entrada</h2>
       <p className="muted small">
-        A primeira impressão para quem chega pelo link da bio: abertura com a logo, capítulos de tempero que pintam a tela ao rolar, como pedir, destaques do catálogo e a loja. O botão leva ao catálogo.
+        A primeira impressão para quem chega pelo link da bio: abertura com a logo, capítulos que pintam a tela ao rolar, como pedir, destaques do catálogo e a loja. O botão leva ao catálogo.
       </p>
       <div className="en-link">
         <code>{link}</code>
@@ -146,8 +146,8 @@ export function EntradaEditor({ cardapio }: { cardapio: CardapioArquivo }) {
           </fieldset>
 
           <fieldset className="vt-grupo">
-            <legend>Capítulos de tempero ({e.capitulos.length})</legend>
-            <p className="muted small">Cada capítulo pinta a tela com a cor dele quando o cliente rola. Sem foto, aparece um montinho do tempero desenhado.</p>
+            <legend>Capítulos ({e.capitulos.length})</legend>
+            <p className="muted small">Cada capítulo pinta a tela com a cor dele quando o cliente rola. Sem foto, o empório mostra um pote desenhado e o restaurante, só o texto.</p>
             {e.capitulos.map((c, i) => (
               <details key={i} className="en-cap" open={i === 0 && e.capitulos.length === 1}>
                 <summary>
@@ -225,12 +225,12 @@ export function EntradaEditor({ cardapio }: { cardapio: CardapioArquivo }) {
                 variant="secondary"
                 icon="plus"
                 disabled={e.capitulos.length >= MAX_CAPITULOS}
-                onClick={() => setE({ capitulos: [...e.capitulos, { nome: 'Novo tempero', sub: '', texto: '', sabia: '', combina: [], tom: loja.cores.destaque }] })}
+                onClick={() => setE({ capitulos: [...e.capitulos, { nome: 'Novo capítulo', sub: '', texto: '', sabia: '', combina: [], tom: loja.cores.destaque }] })}
               >
                 Adicionar capítulo
               </Button>
               <Button variant="ghost" onClick={() => setE({ capitulos: CAPITULOS_PADRAO })}>
-                Voltar aos 3 do começo
+                Usar 3 exemplos
               </Button>
             </div>
           </fieldset>
